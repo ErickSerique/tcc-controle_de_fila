@@ -28,6 +28,21 @@ import {
   ScrollText,
 } from "lucide-react";
 
+const ACTION_LABELS = {
+  "ticket.joined": "Entrou na fila",
+  "ticket.called": "Chamou senha",
+  "ticket.called_specific": "Chamou senha específica",
+  "ticket.served": "Atendimento concluído",
+  "ticket.removed": "Removeu ticket",
+  "ticket.left": "Saiu voluntariamente",
+  "ticket.left_voluntarily": "Saiu voluntariamente",
+  "room.closed": "Sessão encerrada",
+  "room.opened": "Sessão iniciada",
+  "room.locked": "Fila trancada",
+  "room.unlocked": "Fila destrancada",
+  "counter.claimed": "Reivindicou guichê",
+};
+
 const HostDashboardScreen = ({ onBack }) => {
   const { activeOrg } = useAuth();
   const [history, setHistory] = useState([]);
@@ -63,6 +78,7 @@ const HostDashboardScreen = ({ onBack }) => {
   }, [activeOrg?.id]);
 
   const handleOpenDetails = async (sessionSummary) => {
+    setSelectedSession(sessionSummary);
     setLoadingSession(true);
     try {
       const data = await fetchSessionReport(activeOrg.id, sessionSummary.id);
@@ -73,6 +89,34 @@ const HostDashboardScreen = ({ onBack }) => {
       setLoadingSession(false);
     }
   };
+
+  const sessionTickets = useMemo(() => {
+    if (!selectedSession) return [];
+    const raw = selectedSession.tickets || selectedSession.tickets_data;
+    if (!raw) return [];
+    if (typeof raw === "string") {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return [];
+      }
+    }
+    return Array.isArray(raw) ? raw : [];
+  }, [selectedSession]);
+
+  const sessionLogs = useMemo(() => {
+    if (!selectedSession) return [];
+    const raw = selectedSession.logs || selectedSession.logs_data;
+    if (!raw) return [];
+    if (typeof raw === "string") {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return [];
+      }
+    }
+    return Array.isArray(raw) ? raw : [];
+  }, [selectedSession]);
 
   const handleExportCSV = async (sessionSummary) => {
     try {
@@ -727,15 +771,15 @@ const HostDashboardScreen = ({ onBack }) => {
 
               {/* Tabela de Auditoria de Clientes com Horários Exatos (Prioridade 9) */}
               <h3 style={{ fontSize: "14px", fontWeight: 700, marginBottom: "12px", textTransform: "uppercase", color: "var(--text)" }}>
-                Auditoria de Clientes ({selectedSession.tickets?.length || 0})
+                Auditoria de Clientes ({sessionTickets.length})
               </h3>
 
-              {loadingSession ? (
+              {loadingSession && sessionTickets.length === 0 ? (
                 <div style={{ textAlign: "center", padding: "24px", color: "var(--text-secondary)" }}>
                   <RotateCw size={18} className="spin" style={{ margin: "0 auto 8px" }} />
                   Carregando dados da sessão...
                 </div>
-              ) : selectedSession.tickets && selectedSession.tickets.length > 0 ? (
+              ) : sessionTickets.length > 0 ? (
                 <div style={{ overflowX: "auto", marginBottom: "24px", border: "1px solid var(--border)", borderRadius: "8px" }}>
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px", textAlign: "left" }}>
                     <thead>
@@ -752,7 +796,7 @@ const HostDashboardScreen = ({ onBack }) => {
                       </tr>
                     </thead>
                     <tbody>
-                      {selectedSession.tickets.map((t, idx) => {
+                      {sessionTickets.map((t, idx) => {
                         const joinedTime = t.joinedAt || (t.joined_at ? new Date(t.joined_at).getTime() : null);
                         const calledTime = t.calledAt || (t.called_at ? new Date(t.called_at).getTime() : null);
                         const servedTime = t.servedAt || (t.served_at ? new Date(t.served_at).getTime() : null);
@@ -800,17 +844,17 @@ const HostDashboardScreen = ({ onBack }) => {
                 </div>
               ) : (
                 <p style={{ fontSize: "13px", color: "var(--text-secondary)", fontStyle: "italic", marginBottom: "20px" }}>
-                  Tickets arquivados com o resumo desta sessão.
+                  Nenhum cliente registrado nesta sessão.
                 </p>
               )}
 
               {/* Registro de Ações dos Atendentes / Logs (Prioridade 10) */}
-              {(selectedSession.logs || selectedSession.logs_data || []).length > 0 && (
+              {sessionLogs.length > 0 && (
                 <div style={{ marginBottom: "24px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
                     <ScrollText size={16} color="var(--primary)" />
                     <h3 style={{ fontSize: "14px", fontWeight: 700, margin: 0, textTransform: "uppercase", color: "var(--text)" }}>
-                      Registro de Ações da Sessão (Logs)
+                      Registro de Ações da Sessão ({sessionLogs.length} logs)
                     </h3>
                   </div>
                   <div
@@ -827,15 +871,40 @@ const HostDashboardScreen = ({ onBack }) => {
                       gap: "6px",
                     }}
                   >
-                    {(selectedSession.logs || selectedSession.logs_data).map((log, lidx) => (
-                      <div key={lidx} style={{ display: "flex", gap: "8px", color: "var(--text-secondary)" }}>
-                        <span className="mono" style={{ color: "var(--text-dim)" }}>
-                          [{new Date(log.timestamp).toLocaleTimeString("pt-BR")}]
-                        </span>
-                        <strong style={{ color: "var(--text)" }}>{log.actorName || log.actor || "Sistema"}:</strong>
-                        <span>{log.description || log.action}</span>
-                      </div>
-                    ))}
+                    {sessionLogs.map((log, lidx) => {
+                      const timeVal = log.at || log.timestamp || log.created_at;
+                      const timeStr =
+                        timeVal && !isNaN(new Date(timeVal).getTime())
+                          ? new Date(timeVal).toLocaleTimeString("pt-BR", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              second: "2-digit",
+                            })
+                          : "--:--:--";
+                      const actorName =
+                        typeof log.actor === "object"
+                          ? log.actor?.name || "Atendente"
+                          : log.actorName || log.actor || "Sistema";
+                      const actionText = ACTION_LABELS[log.action] || log.description || log.action || "Ação";
+                      const detailText = log.details?.name
+                        ? ` (${log.details.name})`
+                        : log.details?.code
+                        ? ` (Senha #${log.details.code})`
+                        : "";
+
+                      return (
+                        <div key={lidx} style={{ display: "flex", gap: "8px", color: "var(--text-secondary)", alignItems: "center" }}>
+                          <span className="mono" style={{ color: "var(--text-dim)" }}>
+                            [{timeStr}]
+                          </span>
+                          <strong style={{ color: "var(--text)" }}>{actorName}:</strong>
+                          <span>
+                            {actionText}
+                            {detailText}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}

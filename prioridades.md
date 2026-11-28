@@ -1,38 +1,35 @@
-# Lista de Prioridades — Projeto Kiwii
+# Lista de Prioridades
 
-> Status atualizado em 2026-11-20
+- [x] **Botão de salvar modelo permanentemente dava erro "relation 'saved_rooms' does not exist":**
+  - **Causa:** No Render e em novos deploys, as migrações SQL não eram executadas automaticamente ao iniciar a aplicação.
+  - **Solução:** Implementado runner automático de migrações (`autoMigrate.js`) executado na inicialização do servidor (`index.js`). Além disso, adicionado tratamento defensivo com retry automático na criação de templates no `orgService.js` em caso de erro `42P01`.
 
----
+- [x] **Campo personalizado de data criado ("Data de Nascimento") não aparecia preenchível pelo celular:**
+  - **Causa:** O `<input type="date">` nativo dependia de comportamentos divergentes entre navegadores móveis e webviews.
+  - **Solução:** Criado input com máscara brasileira `DD/MM/AAAA` com `inputMode="numeric"`, botão com ícone de calendário integrado e sincronizado com o seletor nativo, e formatação em tempo real compatível com qualquer dispositivo móvel e desktop.
 
-- [x] **Aumentar a regra de prioridade intercalada de média para baixa também (configurável)**
-  - *Implementado:* Cascata de prioridade configurável (`highBatchSize` e `medBatchSize`) em `roomService.js` e na interface de `HostSetupScreen.jsx`. ✅
+- [x] **Preencher cadastro manualmente com campo obrigatório faltante mostrava popup de erro atrás do modal:**
+  - **Solução:** Adicionado estado local `manualError` em `QueueManagementScreen.jsx`. Quando a validação ou a API retorna erro de campo faltante, uma barra de alerta estilizada em vermelho é exibida diretamente dentro do modal de cadastro manual, acima dos botões de ação, sem fechar nem sobrepor o formulário.
 
-- [x] **Após criar a sala uma primeira vez como admin, criar outro botão para menu de configuração específica da sala da instituição e o botão de criar sala cria automaticamente uma sala após a primeira configuração**
-  - *Implementado:* Salas salvas permanentes permitem abrir o dia com 1 clique ("Iniciar Dia"). Adicionado botão direto "Configurar" em cada sala cadastrada para que administradores possam editar configurações (guichês, categorias, campos) sem recriar a sala do zero. ✅
+- [x] **Regras customizáveis para os campos customizáveis (ex: data de nascimento >= 18 ou >= 60 anos ganha prioridade específica):**
+  - **Solução:**
+    - No `HostSetupScreen.jsx`: Adicionada seção de configuração "Definir Regra de Prioridade Automática" ao criar campos personalizados. Permite selecionar condição (`age_gte`, `age_lte` para datas calculando a idade atual; `gte`, `lte`, `eq` para números; `checked` para checkbox; `eq` para select/texto) e definir a prioridade resultante (Alta, Média, Baixa).
+    - No `queueService.js`: A função `evaluateAutoPriority` calcula a idade em anos a partir da data informada (`DD/MM/AAAA` ou ISO) e avalia regras customizadas tanto no check-in do cliente quanto na adição manual pelo operador.
 
-- [x] **Tratamento de 2 ou mais operadores em sala com 1 guichê (aviso na tela de início)**
-  - *Implementado:* A tela inicial (`LandingScreen.jsx`) detecta guichês ocupados (`isFull`). Ao clicar em uma sala com guichês esgotados, exibe modal de aviso informando por quem o guichê já está em uso e oferece entrada apenas como visualizador. ✅
+- [x] **Campo de data vazando do limite (permitia 6 dígitos para o ano):**
+  - **Solução:** No `CustomFieldInput.jsx`, a máscara limita estritamente o ano a 4 dígitos (`DD/MM/AAAA`, máximo de 10 caracteres / 8 dígitos numéricos). Adicionada validação de intervalo para dia (1 a 31), mês (1 a 12) e ano (1900 a 2100).
 
-- [x] **Correção do bug de atendimento quando dois operadores entram em sala com 1 guichê**
-  - *Implementado:* `handlers.js` impede que o segundo operador chame senhas no guichê de outro operador. `QueueManagementScreen.jsx` valida se o operador possui guichê próprio atribuído antes de permitir `callNext`, `callSpecific` e `handleRecall`, evitando conflito de atendimento. ✅
+- [x] **Botão de auditoria no dashboard não carregava nada (tela vazia):**
+  - **Causa:** O modal aguardava a requisição assíncrona terminar sem abrir a interface preliminar, e as propriedades `tickets_data` e `logs_data` salvas no PostgreSQL podiam chegar como string JSON ou vazias.
+  - **Solução:** O estado `selectedSession` agora é aberto imediatamente ao clicar em "Auditoria", com feedback de carregamento. As listas de tickets e logs são convertidas de forma segura com `useMemo` com suporte a JSON string e objetos, exibindo a tabela completa de auditoria com horários de entrada, chamada e conclusão.
 
-- [ ] **Poder criar times dentro da organização, conseguindo configurar e deixar times para certos guichês ou filas**
-  - *Status:* Proposta de funcionalidade futura de maior porte (grupos/times dedicados por fila ou prioridade).
+- [x] **Exportar arquivo do dia como .pdf mostrava logs não formatados (`[Invalid Date] [object Object]: ticket.served`):**
+  - **Causa:** O logger persistia o tempo na propriedade `at` (não `timestamp`) e o autor como objeto `{ name, role }`, gerando `[Invalid Date]` e `[object Object]` na interpolação direta de texto.
+  - **Solução:** Em `export.js` (e sincronizado no `HostDashboardScreen.jsx`), os logs são formatados com fallback seguro para `at || timestamp || created_at`, extração do nome do autor (`log.actor?.name || log.actorName || "Sistema"`), tradução de todos os eventos para português legível (ex: `"Atendimento concluído"`, `"Chamou senha"`) e inclusão do nome/senha atendidos.
 
-- [x] **Deixar visível no menu de atendimento quantos operadores/admins tem em uma sala e menu com guichês**
-  - *Implementado:* Badge no cabeçalho de `QueueManagementScreen.jsx` exibindo contador em tempo real (`👥 X operadores`). Ao clicar, abre modal com a lista de quem está online e qual guichê cada um está operando. ✅
-
-- [x] **Dashboard mantém os mesmos dados das salas, dias nos históricos e logs, mesmo trocando de dispositivo**
-  - *Implementado:* Histórico, tickets e logs de auditoria de sessões encerradas persistidos permanentemente na tabela `room_sessions` do PostgreSQL. Consultas via API REST unificada. ✅
-
-- [x] **Permissões no menu de membros da equipe (administrador altera cargos, trava do último admin)**
-  - *Implementado:* Somente administradores podem alterar cargos na interface. Administradores podem alterar seus próprios cargos se houver outros administradores na equipe. Se for o único administrador, a alteração é bloqueada no frontend e no backend (`orgService.js`). ✅
-
----
-
-## Melhorias Adicionais Realizadas
-
-- [x] **Correção do falso positivo do banner de modo offline no Render:** `OfflineBanner.jsx` agora verifica a conectividade real da rede (`!navigator.onLine`), evitando exibir a mensagem quando o sistema estiver hospedado e funcionando normalmente na nuvem. ✅
-- [x] **Persistência de Guichê Escolhido pelo Operador:** Resolvido o problema em que o sistema solicitava repetidamente qual guichê usar. O guichê selecionado agora é armazenado no `localStorage` por sala (`kiwii_counter_<roomCode>`) e reenviado automaticamente na reconexão do socket via `preferredCounterId`, suprimindo o modal invasivo. ✅
-- [x] **Formato Simplificado de Senha para o Cliente:** Substituído o hash longo/aleatório (ex: `#13A13V2BN`) por senhas sequenciais práticas e limpas com 3 dígitos (`#001`, `#002`, `#003`...) por sala, refletido no comprovante do cliente, painel do atendente, monitor de TV e exportações (CSV, Excel e PDF). ✅
-- [x] **Menu de Perfil e Personalização da Conta do Usuário:** Adicionado menu dropdown e modal completo de perfil acessível pelo cabeçalho principal. Permite alterar nome completo, alterar senha com verificação obrigatória da senha atual e nova senha, e exclusão definitiva da conta com confirmação e salvaguarda contra orfandade de organizações. ✅
+- [x] **Tempo de cada prioridade mudar conforme as pessoas atendidas no dia (TMA dinâmico) e remoção do tempo fixo na criação da sala:**
+  - **Solução:**
+    - Removido o campo fixo de minutos de TMA na criação de categorias no `HostSetupScreen.jsx`, substituindo-o pela indicação "⚡ TMA Dinâmico (100% automático)".
+    - Validação de TMA na rota `POST /api/rooms` alterada para opcional.
+    - No `queueService.js`, ao confirmar o atendimento (`confirmServed`), o tempo real decorrido em minutos é calculado e a média acumulada do dia por categoria (`room.categoryStats[category].avgTma`) é atualizada dinamicamente.
+    - O tempo de espera estimado de todos os tickets da fila é recalculado dinamicamente em tempo real, dividindo a carga pelo número de guichês ativos da sala.

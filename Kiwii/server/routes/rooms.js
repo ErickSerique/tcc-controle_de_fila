@@ -41,7 +41,7 @@ router.post(
     body("categories").isArray({ min: 1, max: 20 }),
     body("categories.*.name").trim().isLength({ min: 1, max: 50 }).escape(),
     body("categories.*.priority").isInt({ min: 1, max: 3 }),
-    body("categories.*.tma").isInt({ min: 1, max: 120 }),
+    body("categories.*.tma").optional().isInt({ min: 1, max: 120 }),
     body("counters").optional().isArray({ max: 20 }),
     body("customFields").optional().isArray({ max: 15 }),
     body("priorityBatchSize").optional().isInt({ min: 0, max: 50 }),

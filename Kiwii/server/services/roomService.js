@@ -16,7 +16,7 @@ const DEFAULT_COUNTERS = [{ id: "c1", name: "Guichê 1" }];
 const DEFAULT_PRIORITY_RULES = { highBatchSize: 3, medBatchSize: 2 };
 
 // ── Intercalação em Cascata de Prioridade ─────────────────────────
-const recalcPositions = (queue, priorityRule = DEFAULT_PRIORITY_RULES) => {
+const recalcPositions = (queue, priorityRule = DEFAULT_PRIORITY_RULES, countersCount = 1) => {
   if (!queue || queue.length === 0) return;
 
   const highBatch =
@@ -24,6 +24,7 @@ const recalcPositions = (queue, priorityRule = DEFAULT_PRIORITY_RULES) => {
       ? priorityRule
       : priorityRule?.highBatchSize ?? priorityRule?.batchSize ?? 3;
   const medBatch = priorityRule?.medBatchSize ?? 2;
+  const numCounters = Math.max(1, countersCount);
 
   // Se ambas as regras forem 0, usa ordenação estrita tradicional por prioridade
   if (highBatch === 0 && medBatch === 0) {
@@ -31,7 +32,8 @@ const recalcPositions = (queue, priorityRule = DEFAULT_PRIORITY_RULES) => {
     let cumulativeWait = 0;
     queue.forEach((t, i) => {
       t.position = i + 1;
-      cumulativeWait += t.tma || 5;
+      const stepWait = Math.max(1, Math.round((t.tma || 10) / numCounters));
+      cumulativeWait += stepWait;
       t.estimatedWait = cumulativeWait;
     });
     return;
@@ -75,11 +77,12 @@ const recalcPositions = (queue, priorityRule = DEFAULT_PRIORITY_RULES) => {
     }
   }
 
-  // Atualiza posições e tempo estimado acumulado
+  // Atualiza posições e tempo estimado acumulado (considerando guichês simultâneos)
   let cumulativeWait = 0;
   reordered.forEach((t, i) => {
     t.position = i + 1;
-    cumulativeWait += t.tma || 5;
+    const stepWait = Math.max(1, Math.round((t.tma || 10) / numCounters));
+    cumulativeWait += stepWait;
     t.estimatedWait = cumulativeWait;
   });
 
@@ -107,16 +110,23 @@ const createRoom = ({
       ? { highBatchSize: priorityBatchSize, medBatchSize: 2 }
       : DEFAULT_PRIORITY_RULES);
 
+  const rawCats = categories && categories.length ? categories : [
+    { name: "Atendimento Geral", priority: 1, tma: 10 },
+    { name: "Prioritário", priority: 3, tma: 5 },
+  ];
+  const formattedCats = rawCats.map((c) => ({
+    ...c,
+    tma: c.tma || 10,
+  }));
+
   const room = {
     id: uuidv4(),
     code,
     name,
     orgId,
     hostId,
-    categories: categories || [
-      { name: "Atendimento Geral", priority: 1, tma: 10 },
-      { name: "Prioritário", priority: 3, tma: 5 },
-    ],
+    categories: formattedCats,
+    categoryStats: {},
     counters: counters?.length ? counters : DEFAULT_COUNTERS,
     customFields: customFields || [],
     priorityRule: rules,

@@ -14,36 +14,101 @@ const { logAction } = require("./logService");
  *           ↘ left_voluntarily  (cliente saiu pelo próprio celular)
  */
 
-// ── Regras de Prioridade Automática (M5) ─────────────────────────
-const evaluateAutoPriority = (customData = {}, rules = [], basePriority = 1) => {
-  if (!rules || rules.length === 0) return basePriority;
-  for (const rule of rules) {
+// ── Regras de Prioridade Automática (M5 & Campos Customizáveis) ─
+const calculateAgeFromDateStr = (dateStr) => {
+  if (!dateStr || typeof dateStr !== "string") return null;
+  const str = dateStr.trim();
+  let day, month, year;
+  if (str.includes("/")) {
+    const parts = str.split("/");
+    if (parts.length === 3) {
+      day = parseInt(parts[0], 10);
+      month = parseInt(parts[1], 10) - 1;
+      year = parseInt(parts[2], 10);
+    }
+  } else if (str.includes("-")) {
+    const parts = str.split("-");
+    if (parts.length === 3) {
+      year = parseInt(parts[0], 10);
+      month = parseInt(parts[1], 10) - 1;
+      day = parseInt(parts[2], 10);
+    }
+  }
+  if (!day || isNaN(month) || !year || year < 1900) return null;
+  const birth = new Date(year, month, day);
+  if (isNaN(birth.getTime())) return null;
+
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) {
+    age--;
+  }
+  return age;
+};
+
+const evaluateAutoPriority = (customData = {}, rules = [], basePriority = 1, customFields = []) => {
+  let highestPriority = basePriority;
+
+  // Compila regras globais + regras específicas definidas em cada campo personalizado
+  const allRules = Array.isArray(rules) ? [...rules] : [];
+  if (Array.isArray(customFields)) {
+    for (const field of customFields) {
+      if (field.priorityRule && (field.priorityRule.condition || field.priorityRule.operator)) {
+        allRules.push({
+          fieldId: field.id,
+          fieldType: field.type,
+          ...field.priorityRule,
+        });
+      }
+    }
+  }
+
+  if (allRules.length === 0) return highestPriority;
+
+  for (const rule of allRules) {
     const val = customData[rule.fieldId || rule.field];
     if (val === undefined || val === null || val === "") continue;
 
-    const op = rule.operator || rule.op || "==";
+    const cond = rule.condition || rule.operator || rule.op || "==";
     const target = rule.value;
     let match = false;
 
-    if (op === ">=" || op === "gte") {
+    // 1. Regras de idade para campos de data (ex: nascimento >= 60 anos)
+    if (cond === "age_gte" || cond === "age_gt" || cond === "age_lte" || cond === "age_lt") {
+      const age = calculateAgeFromDateStr(String(val));
+      if (age !== null) {
+        const targetAge = parseFloat(target);
+        if (cond === "age_gte") match = age >= targetAge;
+        else if (cond === "age_gt") match = age > targetAge;
+        else if (cond === "age_lte") match = age <= targetAge;
+        else if (cond === "age_lt") match = age < targetAge;
+      }
+    } else if (cond === "checked") {
+      match = val === true || String(val).toLowerCase() === "true" || String(val) === "1" || String(val).toLowerCase() === "sim";
+    } else if (cond === ">=" || cond === "gte") {
       match = parseFloat(val) >= parseFloat(target);
-    } else if (op === ">" || op === "gt") {
+    } else if (cond === ">" || cond === "gt") {
       match = parseFloat(val) > parseFloat(target);
-    } else if (op === "<=" || op === "lte") {
+    } else if (cond === "<=" || cond === "lte") {
       match = parseFloat(val) <= parseFloat(target);
-    } else if (op === "<" || op === "lt") {
+    } else if (cond === "<" || cond === "lt") {
       match = parseFloat(val) < parseFloat(target);
-    } else if (op === "==" || op === "eq") {
-      match = String(val).toLowerCase() === String(target).toLowerCase();
-    } else if (op === "contains") {
+    } else if (cond === "==" || cond === "eq" || cond === "select_eq") {
+      match = String(val).trim().toLowerCase() === String(target).trim().toLowerCase();
+    } else if (cond === "contains") {
       match = String(val).toLowerCase().includes(String(target).toLowerCase());
     }
 
     if (match) {
-      return rule.priority || 3;
+      const targetPrio = parseInt(rule.targetPriority || rule.priority || 3, 10);
+      if (targetPrio > highestPriority) {
+        highestPriority = targetPrio;
+      }
     }
   }
-  return basePriority;
+
+  return highestPriority;
 };
 
 const pushTimeline = (ticket, event, details = {}) => {
@@ -90,13 +155,17 @@ const joinQueue = (roomCode, { name, category, manual = false, customData = {}, 
     }
   }
 
-  // Avaliação de prioridade automática (M5)
+  // Avaliação de prioridade automática (M5 & Regras Customizadas)
   const autoPriority = evaluateAutoPriority(
     customData,
     room.priorityRules || room.priority_rules || [],
-    catConfig.priority
+    catConfig.priority,
+    room.customFields || []
   );
   const effectivePriority = manualPriority ? manualPriority : autoPriority;
+
+  // TMA dinâmico calculado com base nos atendimentos reais do dia
+  const dynamicTma = room.categoryStats?.[catConfig.name]?.avgTma || catConfig.tma || 10;
 
   // Senha sequencial simples e limpa por sala (ex: "001", "002", "003"...)
   const totalTicketsInRoom = (room.queue?.length || 0) + (room.archive?.length || 0) + 1;
@@ -110,7 +179,7 @@ const joinQueue = (roomCode, { name, category, manual = false, customData = {}, 
     name: cleanName,
     category: catConfig.name,
     priority: effectivePriority,
-    tma: catConfig.tma,
+    tma: dynamicTma,
     status: "waiting",
     joinedAt: Date.now(),
     calledAt: null,
@@ -128,7 +197,7 @@ const joinQueue = (roomCode, { name, category, manual = false, customData = {}, 
 
   pushTimeline(ticket, "joined", { category: catConfig.name, priority: effectivePriority });
   room.queue.push(ticket);
-  recalcPositions(room.queue, room.priorityRule);
+  recalcPositions(room.queue, room.priorityRule, room.counters?.length || 1);
   logAction(room, { name: cleanName, role: manual ? "operator" : "client" }, "ticket.joined", {
     code: ticket.code,
     category: ticket.category,
@@ -151,7 +220,7 @@ const callNext = (roomCode, counterName) => {
   pushTimeline(ticket, "called", { counter: ticket.counter });
 
   room.archive.push(ticket);
-  recalcPositions(room.queue, room.priorityRule);
+  recalcPositions(room.queue, room.priorityRule, room.counters?.length || 1);
   logAction(room, { name: ticket.counter, role: "operator" }, "ticket.called", {
     token: ticket.token,
     name: ticket.name,
@@ -176,7 +245,7 @@ const callSpecific = (roomCode, token, counterName) => {
   pushTimeline(ticket, "called", { counter: ticket.counter });
 
   room.archive.push(ticket);
-  recalcPositions(room.queue, room.priorityRule);
+  recalcPositions(room.queue, room.priorityRule, room.counters?.length || 1);
   logAction(room, { name: ticket.counter, role: "operator" }, "ticket.called_specific", {
     token: ticket.token,
     name: ticket.name,
@@ -204,8 +273,47 @@ const confirmServed = (roomCode, token, { actor } = {}) => {
 
   ticket.status = "served";
   ticket.servedAt = Date.now();
-  pushTimeline(ticket, "served", { actor: actor?.name });
-  logAction(room, actor, "ticket.served", { token, name: ticket.name });
+
+  // Cálculo do tempo real de atendimento em minutos
+  const durationMs = ticket.calledAt
+    ? ticket.servedAt - ticket.calledAt
+    : ticket.servedAt - ticket.joinedAt;
+  const actualMinutes = Math.max(1, Math.round(durationMs / 60000));
+  ticket.actualServiceMinutes = actualMinutes;
+
+  // Atualização dinâmica do TMA da categoria no dia
+  if (!room.categoryStats) room.categoryStats = {};
+  if (!room.categoryStats[ticket.category]) {
+    room.categoryStats[ticket.category] = {
+      count: 0,
+      totalMinutes: 0,
+      avgTma: ticket.tma || 10,
+    };
+  }
+  const stat = room.categoryStats[ticket.category];
+  stat.count += 1;
+  stat.totalMinutes += actualMinutes;
+  stat.avgTma = Math.max(1, Math.round(stat.totalMinutes / stat.count));
+
+  // Sincroniza categoria e tickets pendentes da mesma categoria
+  const cat = room.categories?.find((c) => c.name === ticket.category);
+  if (cat) cat.tma = stat.avgTma;
+
+  room.queue.forEach((t) => {
+    if (t.category === ticket.category) {
+      t.tma = stat.avgTma;
+    }
+  });
+
+  recalcPositions(room.queue, room.priorityRule, room.counters?.length || 1);
+
+  pushTimeline(ticket, "served", { actor: actor?.name, actualServiceMinutes: actualMinutes });
+  logAction(room, actor, "ticket.served", {
+    token,
+    name: ticket.name,
+    actualMinutes,
+    dynamicTma: stat.avgTma,
+  });
   return ticket;
 };
 
@@ -220,7 +328,7 @@ const removeTicket = (roomCode, token, actor) => {
     if (archived) {
       archived.status = "removed_by_host";
       archived.removedAt = Date.now();
-      pushTimeline(ticket, "removed_by_host");
+      pushTimeline(archived, "removed_by_host");
       logAction(room, actor, "ticket.removed", { token, name: archived.name });
       return room.queue;
     }
@@ -232,7 +340,7 @@ const removeTicket = (roomCode, token, actor) => {
   ticket.removedAt = Date.now();
   pushTimeline(ticket, "removed_by_host");
   room.archive.push(ticket);
-  recalcPositions(room.queue, room.priorityRule);
+  recalcPositions(room.queue, room.priorityRule, room.counters?.length || 1);
   logAction(room, actor, "ticket.removed", { token, name: ticket.name });
   return room.queue;
 };
@@ -250,7 +358,7 @@ const leaveQueue = (roomCode, token) => {
   ticket.leftAt = Date.now();
   pushTimeline(ticket, "left_voluntarily");
   room.archive.push(ticket);
-  recalcPositions(room.queue, room.priorityRule);
+  recalcPositions(room.queue, room.priorityRule, room.counters?.length || 1);
   logAction(room, { name: ticket.name, role: "client" }, "ticket.left_voluntarily", { token });
   return room.queue;
 };

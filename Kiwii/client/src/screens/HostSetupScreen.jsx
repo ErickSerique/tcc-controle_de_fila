@@ -80,7 +80,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
       { name: "Prioritário", priority: 3, tma: 5 },
     ];
   });
-  const [newCat, setNewCat] = useState({ name: "", priority: 2, tma: 5 });
+  const [newCat, setNewCat] = useState({ name: "", priority: 2 });
 
   const [counters, setCounters] = useState(() => {
     if (initialSavedRoom?.counters?.length) return initialSavedRoom.counters;
@@ -96,6 +96,10 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
     type: "text",
     required: false,
     options: "",
+    hasRule: false,
+    ruleCondition: "age_gte",
+    ruleValue: "60",
+    ruleTargetPriority: 3,
   });
 
   const [error, setError] = useState("");
@@ -149,7 +153,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
     }
     const updated = [...categories, { ...newCat, name: newCat.name.trim() }];
     setCategories(updated);
-    setNewCat({ name: "", priority: 2, tma: 5 });
+    setNewCat({ name: "", priority: 2 });
     setError("");
   };
 
@@ -169,20 +173,36 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
 
   const addField = () => {
     if (!newField.label.trim()) return;
-    setCustomFields([
-      ...customFields,
-      {
-        id: genId(),
-        label: newField.label.trim(),
-        type: newField.type,
-        required: newField.required,
-        options:
-          newField.type === "select"
-            ? newField.options.split(",").map((o) => o.trim()).filter(Boolean)
-            : undefined,
-      },
-    ]);
-    setNewField({ label: "", type: "text", required: false, options: "" });
+    const fieldObj = {
+      id: genId(),
+      label: newField.label.trim(),
+      type: newField.type,
+      required: newField.required,
+      options:
+        newField.type === "select"
+          ? newField.options.split(",").map((o) => o.trim()).filter(Boolean)
+          : undefined,
+    };
+
+    if (newField.hasRule) {
+      fieldObj.priorityRule = {
+        condition: newField.ruleCondition,
+        value: newField.ruleValue,
+        targetPriority: parseInt(newField.ruleTargetPriority, 10) || 3,
+      };
+    }
+
+    setCustomFields([...customFields, fieldObj]);
+    setNewField({
+      label: "",
+      type: "text",
+      required: false,
+      options: "",
+      hasRule: false,
+      ruleCondition: "age_gte",
+      ruleValue: "60",
+      ruleTargetPriority: 3,
+    });
   };
 
   const removeField = (id) => {
@@ -521,8 +541,17 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                     {p.label}
                   </span>
                   <span style={{ flex: 1, fontWeight: 600, fontSize: "14px" }}>{cat.name}</span>
-                  <span className="mono" style={{ color: "var(--text-muted)", fontSize: "12px" }}>
-                    ~{cat.tma}min
+                  <span
+                    className="tag"
+                    style={{
+                      fontSize: "11px",
+                      color: "var(--primary)",
+                      background: "var(--primary-muted)",
+                      borderColor: "var(--primary-muted)",
+                      fontWeight: 600,
+                    }}
+                  >
+                    ⚡ TMA Dinâmico
                   </span>
                   <button
                     className="btn"
@@ -541,7 +570,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "1fr 110px 80px",
+                gridTemplateColumns: "1fr 130px",
                 gap: "10px",
                 alignItems: "end",
                 marginBottom: "10px",
@@ -552,11 +581,11 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                   className="mono"
                   style={{ fontSize: "11px", color: "var(--text-muted)", display: "block", marginBottom: "6px" }}
                 >
-                  Nome
+                  Nome da Categoria
                 </label>
                 <input
                   className="input"
-                  placeholder="ex: Retorno, Consulta..."
+                  placeholder="ex: Retorno, Consulta, Triagem..."
                   value={newCat.name}
                   onChange={(e) => setNewCat({ ...newCat, name: e.target.value })}
                   onKeyDown={(e) => e.key === "Enter" && addCategory()}
@@ -581,25 +610,10 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                   ))}
                 </select>
               </div>
-              <div>
-                <label
-                  className="mono"
-                  style={{ fontSize: "11px", color: "var(--text-muted)", display: "block", marginBottom: "6px" }}
-                >
-                  TMA (min)
-                </label>
-                <input
-                  className="input"
-                  type="number"
-                  min={1}
-                  max={120}
-                  value={newCat.tma}
-                  onChange={(e) =>
-                    setNewCat({ ...newCat, tma: Math.max(1, parseInt(e.target.value, 10) || 1) })
-                  }
-                />
-              </div>
             </div>
+            <p style={{ fontSize: "11px", color: "var(--text-muted)", margin: "4px 0 12px" }}>
+              ⏱️ <strong>TMA 100% Automático:</strong> o tempo médio de atendimento é dinâmico e calculado pelo sistema com base na velocidade real dos atendimentos do dia.
+            </p>
             <button
               className="btn"
               onClick={addCategory}
@@ -717,39 +731,71 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
 
           {customFields.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "14px" }}>
-              {customFields.map((f) => (
-                <div
-                  key={f.id}
-                  className="card"
-                  style={{ padding: "10px 14px", display: "flex", alignItems: "center", gap: "10px" }}
-                >
-                  <span className="tag" style={{ minWidth: "84px", justifyContent: "center" }}>
-                    {FIELD_TYPES.find((t) => t.value === f.type)?.label}
-                  </span>
-                  <span style={{ flex: 1, fontWeight: 600, fontSize: "13px" }}>{f.label}</span>
-                  {f.required && (
-                    <span
-                      className="tag"
-                      style={{
-                        background: "var(--danger-glow)",
-                        color: "var(--danger)",
-                        borderColor: "var(--danger-glow)",
-                        fontSize: "10px",
-                      }}
-                    >
-                      Obrigatório
-                    </span>
-                  )}
-                  <button
-                    className="btn"
-                    onClick={() => removeField(f.id)}
-                    style={{ padding: "6px", color: "var(--danger)", background: "transparent", border: "none" }}
-                    aria-label="Remover campo"
+              {customFields.map((f) => {
+                const rule = f.priorityRule;
+                let ruleDesc = null;
+                if (rule && rule.condition) {
+                  const pName = rule.targetPriority === 3 ? "Alta" : rule.targetPriority === 2 ? "Média" : "Baixa";
+                  if (f.type === "date") {
+                    const sym = rule.condition === "age_gte" ? "≥" : "≤";
+                    ruleDesc = `Idade ${sym} ${rule.value || 60} anos ➔ Prioridade ${pName}`;
+                  } else if (f.type === "number") {
+                    const sym = rule.condition === "gte" ? "≥" : rule.condition === "lte" ? "≤" : "=";
+                    ruleDesc = `Valor ${sym} ${rule.value} ➔ Prioridade ${pName}`;
+                  } else if (f.type === "checkbox") {
+                    ruleDesc = `Marcado ➔ Prioridade ${pName}`;
+                  } else if (f.type === "select" || f.type === "text") {
+                    ruleDesc = `"${rule.value}" ➔ Prioridade ${pName}`;
+                  }
+                }
+
+                return (
+                  <div
+                    key={f.id}
+                    className="card"
+                    style={{ padding: "10px 14px", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}
                   >
-                    <X size={16} />
-                  </button>
-                </div>
-              ))}
+                    <span className="tag" style={{ minWidth: "84px", justifyContent: "center" }}>
+                      {FIELD_TYPES.find((t) => t.value === f.type)?.label}
+                    </span>
+                    <span style={{ flex: 1, fontWeight: 600, fontSize: "13px" }}>{f.label}</span>
+                    {ruleDesc && (
+                      <span
+                        className="tag"
+                        style={{
+                          background: "var(--primary-muted)",
+                          color: "var(--primary)",
+                          fontSize: "11px",
+                          fontWeight: 600,
+                        }}
+                      >
+                        ⚡ {ruleDesc}
+                      </span>
+                    )}
+                    {f.required && (
+                      <span
+                        className="tag"
+                        style={{
+                          background: "var(--danger-glow)",
+                          color: "var(--danger)",
+                          borderColor: "var(--danger-glow)",
+                          fontSize: "10px",
+                        }}
+                      >
+                        Obrigatório
+                      </span>
+                    )}
+                    <button
+                      className="btn"
+                      onClick={() => removeField(f.id)}
+                      style={{ padding: "6px", color: "var(--danger)", background: "transparent", border: "none" }}
+                      aria-label="Remover campo"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -771,7 +817,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                 </label>
                 <input
                   className="input"
-                  placeholder="ex: Idade, CPF, Documento..."
+                  placeholder="ex: Data de Nascimento, CPF, Exame..."
                   value={newField.label}
                   onChange={(e) => setNewField({ ...newField, label: e.target.value })}
                 />
@@ -786,7 +832,15 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                 <select
                   className="input"
                   value={newField.type}
-                  onChange={(e) => setNewField({ ...newField, type: e.target.value })}
+                  onChange={(e) => {
+                    const newType = e.target.value;
+                    setNewField({
+                      ...newField,
+                      type: newType,
+                      ruleCondition: newType === "date" ? "age_gte" : newType === "number" ? "gte" : newType === "checkbox" ? "checked" : "eq",
+                      ruleValue: newType === "date" ? "60" : "1",
+                    });
+                  }}
                 >
                   {FIELD_TYPES.map((t) => (
                     <option key={t.value} value={t.value}>
@@ -830,6 +884,155 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
               />
               <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>Obrigatório</span>
             </label>
+
+            {/* Regra de Prioridade Automática Customizável */}
+            <div
+              style={{
+                background: "var(--surface)",
+                border: "1px dashed var(--border)",
+                borderRadius: "8px",
+                padding: "12px",
+                marginBottom: "14px",
+              }}
+            >
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  cursor: "pointer",
+                  fontWeight: 600,
+                  fontSize: "13px",
+                  color: "var(--text)",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={newField.hasRule}
+                  onChange={(e) =>
+                    setNewField({
+                      ...newField,
+                      hasRule: e.target.checked,
+                      ruleCondition: newField.type === "date" ? "age_gte" : newField.type === "number" ? "gte" : newField.type === "checkbox" ? "checked" : "eq",
+                      ruleValue: newField.type === "date" ? "60" : "1",
+                    })
+                  }
+                />
+                ⚡ Definir Regra de Prioridade Automática para este campo
+              </label>
+
+              {newField.hasRule && (
+                <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <p style={{ fontSize: "11px", color: "var(--text-muted)", margin: 0 }}>
+                    Clientes que atenderem a este critério no check-in receberão a prioridade configurada automaticamente.
+                  </p>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px", alignItems: "end" }}>
+                    {/* Condição baseada no tipo */}
+                    {newField.type === "date" && (
+                      <div>
+                        <label className="mono" style={{ fontSize: "10px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>
+                          Se a idade for:
+                        </label>
+                        <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                          <select
+                            className="input"
+                            value={newField.ruleCondition}
+                            onChange={(e) => setNewField({ ...newField, ruleCondition: e.target.value })}
+                            style={{ fontSize: "12px" }}
+                          >
+                            <option value="age_gte">Maior ou igual (≥)</option>
+                            <option value="age_lte">Menor ou igual (≤)</option>
+                          </select>
+                          <input
+                            className="input"
+                            type="number"
+                            min="0"
+                            max="120"
+                            placeholder="60"
+                            value={newField.ruleValue}
+                            onChange={(e) => setNewField({ ...newField, ruleValue: e.target.value })}
+                            style={{ fontSize: "12px", width: "70px" }}
+                          />
+                          <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>anos</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {newField.type === "number" && (
+                      <div>
+                        <label className="mono" style={{ fontSize: "10px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>
+                          Se o número for:
+                        </label>
+                        <div style={{ display: "flex", gap: "6px" }}>
+                          <select
+                            className="input"
+                            value={newField.ruleCondition}
+                            onChange={(e) => setNewField({ ...newField, ruleCondition: e.target.value })}
+                            style={{ fontSize: "12px" }}
+                          >
+                            <option value="gte">Maior ou igual (≥)</option>
+                            <option value="lte">Menor ou igual (≤)</option>
+                            <option value="eq">Igual (=)</option>
+                          </select>
+                          <input
+                            className="input"
+                            type="number"
+                            placeholder="Valor"
+                            value={newField.ruleValue}
+                            onChange={(e) => setNewField({ ...newField, ruleValue: e.target.value })}
+                            style={{ fontSize: "12px", width: "80px" }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {newField.type === "checkbox" && (
+                      <div>
+                        <label className="mono" style={{ fontSize: "10px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>
+                          Condição:
+                        </label>
+                        <div style={{ fontSize: "12px", fontWeight: 600, padding: "8px 0", color: "var(--primary)" }}>
+                          Quando a opção estiver Marcada (Sim)
+                        </div>
+                      </div>
+                    )}
+
+                    {(newField.type === "select" || newField.type === "text") && (
+                      <div>
+                        <label className="mono" style={{ fontSize: "10px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>
+                          Se o valor for igual a:
+                        </label>
+                        <input
+                          className="input"
+                          placeholder="ex: Gestante, PCD, Urgência..."
+                          value={newField.ruleValue}
+                          onChange={(e) => setNewField({ ...newField, ruleValue: e.target.value })}
+                          style={{ fontSize: "12px" }}
+                        />
+                      </div>
+                    )}
+
+                    {/* Prioridade resultante */}
+                    <div>
+                      <label className="mono" style={{ fontSize: "10px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>
+                        Atribuir Prioridade:
+                      </label>
+                      <select
+                        className="input"
+                        value={newField.ruleTargetPriority}
+                        onChange={(e) => setNewField({ ...newField, ruleTargetPriority: parseInt(e.target.value, 10) })}
+                        style={{ fontSize: "12px" }}
+                      >
+                        <option value="3">Alta (Emergencial / Preferencial)</option>
+                        <option value="2">Média (Intermediário)</option>
+                        <option value="1">Baixa (Geral / Rotina)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               className="btn"

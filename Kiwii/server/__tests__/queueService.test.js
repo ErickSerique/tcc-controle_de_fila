@@ -230,13 +230,46 @@ describe("queueService & roomService", () => {
       expect(archive[0].token).toBe(called.token);
     });
 
-    test("confirmServed marca o ticket como atendido", () => {
+    test("confirmServed marca o ticket como atendido e atualiza TMA dinamicamente", () => {
       joinQueue(ROOM_CODE, { name: "Cliente", category: "Geral", customData: { cpf: "1" } });
       const called = callNext(ROOM_CODE, "Guichê 1");
 
       const served = confirmServed(ROOM_CODE, called.token, { actor: { name: "Op", role: "operator" } });
       expect(served.status).toBe("served");
       expect(served.servedAt).toBeDefined();
+      expect(served.actualServiceMinutes).toBeDefined();
+      expect(rooms.get(ROOM_CODE).categoryStats["Geral"]).toBeDefined();
+    });
+
+    test("aplica prioridade automática para campo de data de nascimento com base na idade", () => {
+      const room = rooms.get(ROOM_CODE);
+      room.customFields.push({
+        id: "nascimento",
+        label: "Data de Nascimento",
+        type: "date",
+        required: true,
+        priorityRule: {
+          condition: "age_gte",
+          value: 60,
+          targetPriority: 3,
+        },
+      });
+
+      // Cliente idoso (nascido em 1950) -> deve receber prioridade 3 (Alta)
+      const ticketIdoso = joinQueue(ROOM_CODE, {
+        name: "Sr. José",
+        category: "Geral", // Geral base é 1
+        customData: { cpf: "123", nascimento: "15/05/1950" },
+      });
+      expect(ticketIdoso.priority).toBe(3);
+
+      // Cliente jovem (nascido em 2000) -> deve manter prioridade 1 (Geral)
+      const ticketJovem = joinQueue(ROOM_CODE, {
+        name: "Carlos",
+        category: "Geral",
+        customData: { cpf: "456", nascimento: "10/10/2000" },
+      });
+      expect(ticketJovem.priority).toBe(1);
     });
   });
 

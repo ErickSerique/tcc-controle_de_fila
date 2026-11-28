@@ -101,6 +101,7 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
   const [locked, setLocked] = useState(!!roomProp?.locked);
 
   const [manualModal, setManualModal] = useState(false);
+  const [manualError, setManualError] = useState("");
   const [manualForm, setManualForm] = useState({
     name: "",
     category: roomProp?.categories?.[0]?.name || "",
@@ -252,14 +253,15 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
     socket.emit("host:priority", { roomCode, token, priority });
 
   const addManual = () => {
+    setManualError("");
     if (!manualForm.name.trim()) {
-      setError("Informe o nome do cliente.");
+      setManualError("Informe o nome do cliente.");
       return;
     }
     if (currentRoom?.customFields?.length > 0) {
       const err = validateCustomFields(currentRoom.customFields, manualCustom);
       if (err) {
-        setError(err);
+        setManualError(err);
         return;
       }
     }
@@ -273,7 +275,7 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
     setManualForm({ name: "", category: currentRoom?.categories?.[0]?.name || "" });
     setManualCustom({});
     setManualModal(false);
-    setError("");
+    setManualError("");
   };
 
   const handleRecall = (token, mode, counter, category) => {
@@ -725,7 +727,10 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
             </button>
             <button
               className="btn"
-              onClick={() => setManualModal(true)}
+              onClick={() => {
+                setManualError("");
+                setManualModal(true);
+              }}
               style={{ fontSize: "13px", minHeight: "48px", padding: "0 18px" }}
             >
               <Plus size={15} /> Adicionar Manualmente
@@ -1248,6 +1253,26 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
                 onChange={(v) => setManualCustom({ ...manualCustom, [field.id]: v })}
               />
             ))}
+          </div>
+        )}
+
+        {manualError && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "10px 14px",
+              borderRadius: "8px",
+              background: "var(--danger-glow, rgba(239, 68, 68, 0.15))",
+              border: "1px solid var(--danger)",
+              color: "var(--danger)",
+              fontSize: "13px",
+              marginBottom: "16px",
+            }}
+          >
+            <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+            <span>{manualError}</span>
           </div>
         )}
 

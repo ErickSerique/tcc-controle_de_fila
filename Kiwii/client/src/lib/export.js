@@ -201,15 +201,64 @@ export const exportToPDF = (report) => {
     })
     .join("");
 
-  const logsHtml = (report.logs || report.logs_data || [])
-    .map(
-      (log) => `
+  const ACTION_LABELS = {
+    "ticket.joined": "Entrou na fila",
+    "ticket.called": "Chamou senha",
+    "ticket.called_specific": "Chamou senha específica",
+    "ticket.served": "Atendimento concluído",
+    "ticket.removed": "Removeu ticket",
+    "ticket.left": "Saiu voluntariamente",
+    "ticket.left_voluntarily": "Saiu voluntariamente",
+    "room.closed": "Sessão encerrada",
+    "room.opened": "Sessão iniciada",
+    "room.locked": "Fila trancada",
+    "room.unlocked": "Fila destrancada",
+    "counter.claimed": "Reivindicou guichê",
+  };
+
+  const rawLogs = report.logs || report.logs_data || [];
+  const parsedLogs =
+    typeof rawLogs === "string"
+      ? (() => {
+          try {
+            return JSON.parse(rawLogs);
+          } catch {
+            return [];
+          }
+        })()
+      : Array.isArray(rawLogs)
+      ? rawLogs
+      : [];
+
+  const logsHtml = parsedLogs
+    .map((log) => {
+      const timeVal = log.at || log.timestamp || log.created_at;
+      const timeStr =
+        timeVal && !isNaN(new Date(timeVal).getTime())
+          ? new Date(timeVal).toLocaleTimeString("pt-BR", {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            })
+          : "--:--:--";
+      const actorName =
+        typeof log.actor === "object"
+          ? log.actor?.name || "Atendente"
+          : log.actorName || log.actor || "Sistema";
+      const actionName = ACTION_LABELS[log.action] || log.description || log.action || "Registro";
+      const detailsText = log.details?.name
+        ? ` (${log.details.name})`
+        : log.details?.code
+        ? ` (Senha #${log.details.code})`
+        : "";
+
+      return `
     <div style="font-size: 11px; padding: 4px 0; border-bottom: 1px solid #f3f4f6; color: #4b5563;">
-      <span style="color: #9ca3af; font-family: monospace;">[${new Date(log.timestamp).toLocaleTimeString("pt-BR")}]</span>
-      <strong>${log.actorName || log.actor || "Sistema"}:</strong> ${log.description || log.action}
+      <span style="color: #9ca3af; font-family: monospace;">[${timeStr}]</span>
+      <strong>${actorName}:</strong> ${actionName}${detailsText}
     </div>
-  `
-    )
+  `;
+    })
     .join("");
 
   const printWindow = window.open("", "_blank");

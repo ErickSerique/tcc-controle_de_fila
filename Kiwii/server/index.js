@@ -14,6 +14,7 @@ const config = require("./config");
 const { pool } = require("./config/db");
 const { rateLimiter } = require("./middleware/rateLimiter");
 const { startHeartbeat } = require("./services/syncService");
+const { runAutoMigrations } = require("./migrations/autoMigrate");
 
 const authRouter   = require("./routes/auth");
 const orgsRouter   = require("./routes/orgs");
@@ -114,6 +115,8 @@ if (config.OPERATION_MODE === "hybrid") {
 }
 
 // ── Start ──────────────────────────────────────────────────────────
+runAutoMigrations().catch((err) => console.warn("[db] Falha na auto-migração:", err.message));
+
 httpServer.listen(config.PORT, () => {
   console.log(`
   ⚡ Kiwii — servidor iniciado

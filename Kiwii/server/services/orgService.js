@@ -7,6 +7,7 @@
 const crypto = require("crypto");
 const { pool, supabase } = require("../config/db");
 const config = require("../config");
+const { runAutoMigrations } = require("../migrations/autoMigrate");
 
 const ROLE_RANK = { operator: 1, admin: 2, owner: 2 };
 
@@ -356,20 +357,30 @@ const listSavedRooms = async (orgId) => {
 };
 
 const createSavedRoom = async (orgId, { name, categories, counters, customFields, priorityRules }) => {
-  const { rows } = await pool.query(
-    `INSERT INTO saved_rooms (org_id, name, categories, counters, custom_fields, priority_rules, updated_at)
+  const insertQuery = `INSERT INTO saved_rooms (org_id, name, categories, counters, custom_fields, priority_rules, updated_at)
      VALUES ($1, $2, $3, $4, $5, $6, NOW())
-     RETURNING *`,
-    [
-      orgId,
-      name,
-      JSON.stringify(categories || []),
-      JSON.stringify(counters || [{ id: "c1", name: "Guichê 1" }]),
-      JSON.stringify(customFields || []),
-      JSON.stringify(priorityRules || { highBatchSize: 3, medBatchSize: 2 }),
-    ]
-  );
-  return rows[0];
+     RETURNING *`;
+  const params = [
+    orgId,
+    name,
+    JSON.stringify(categories || []),
+    JSON.stringify(counters || [{ id: "c1", name: "Guichê 1" }]),
+    JSON.stringify(customFields || []),
+    JSON.stringify(priorityRules || { highBatchSize: 3, medBatchSize: 2 }),
+  ];
+
+  try {
+    const { rows } = await pool.query(insertQuery, params);
+    return rows[0];
+  } catch (err) {
+    if (err.code === "42P01") {
+      // Tabela saved_rooms não existe ainda, executa migrações e tenta novamente
+      await runAutoMigrations();
+      const { rows } = await pool.query(insertQuery, params);
+      return rows[0];
+    }
+    throw err;
+  }
 };
 
 const updateSavedRoom = async (orgId, roomId, { name, categories, counters, customFields, priorityRules }) => {
