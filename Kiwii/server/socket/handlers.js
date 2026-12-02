@@ -6,6 +6,8 @@
  * - Notificações em tempo real para clientes em fila e rechamadas (recall) instantâneas no celular.
  * - Trancamento/destrancamento de fila em tempo real.
  */
+const jwt = require("jsonwebtoken");
+const config = require("../config");
 const {
   joinQueue,
   callNext,
@@ -17,6 +19,7 @@ const {
   changePriority,
   getQueue,
   getArchive,
+  sanitizePublicList,
 } = require("../services/queueService");
 const {
   roomExists,
@@ -33,6 +36,18 @@ const broadcastCounters = (io, code, room) =>
 
 const broadcastRoomStatus = (io, code, room) =>
   io.to(code).emit("room_status", { roomCode: code, locked: !!room.locked });
+
+const emitQueueUpdate = (io, code) => {
+  const queue = getQueue(code);
+  io.to(`${code}:staff`).emit("queue_update", { roomCode: code, queue });
+  io.to(`${code}:public`).emit("queue_update", { roomCode: code, queue: sanitizePublicList(queue) });
+};
+
+const emitArchiveUpdate = (io, code) => {
+  const archive = getArchive(code);
+  io.to(`${code}:staff`).emit("archive_update", { roomCode: code, archive });
+  io.to(`${code}:public`).emit("archive_update", { roomCode: code, archive: sanitizePublicList(archive) });
+};
 
 /** Não expõe socketId aos clientes — só quem ocupa cada guichê. */
 const publicClaims = (room) =>
@@ -86,6 +101,7 @@ const registerSocketHandlers = (io) => {
           const role = await getMemberRole(room.orgId, socket.data.user.id);
           if (role) {
             socket.join(code);
+            socket.join(`${code}:staff`);
             socket.data.roomCode = code;
             socket.data.actor = {
               userId: socket.data.user.id,
@@ -126,6 +142,7 @@ const registerSocketHandlers = (io) => {
           });
 
         socket.join(code);
+        socket.join(`${code}:staff`);
         socket.data.roomCode = code;
         socket.data.actor = {
           userId: socket.data.user.id,
@@ -200,8 +217,9 @@ const registerSocketHandlers = (io) => {
       const room = getRoom(code);
       if (!room || !room.active) return;
       socket.join(code);
-      socket.emit("queue_update", { roomCode: code, queue: getQueue(code) });
-      socket.emit("archive_update", { roomCode: code, archive: getArchive(code) });
+      socket.join(`${code}:public`);
+      socket.emit("queue_update", { roomCode: code, queue: sanitizePublicList(getQueue(code)) });
+      socket.emit("archive_update", { roomCode: code, archive: sanitizePublicList(getArchive(code)) });
       socket.emit("room_status", { roomCode: code, locked: !!room.locked });
     });
 
@@ -210,6 +228,7 @@ const registerSocketHandlers = (io) => {
       const code = norm(roomCode);
       if (!roomExists(code)) return;
       socket.join(code);
+      socket.join(`${code}:public`);
       if (token) socket.join(token); // canal direto para a senha do cliente
       socket.data.token = token;
       socket.data.roomCode = code;
@@ -239,17 +258,25 @@ const registerSocketHandlers = (io) => {
       }
     });
 
-    socket.on("client:leave", ({ roomCode, token }) => {
+    socket.on("client:leave", ({ roomCode, token, sessionToken }) => {
       const code = norm(roomCode);
       if (!roomExists(code)) return;
       try {
-        const updated = leaveQueue(code, token);
-        io.to(code).emit("queue_update", { roomCode: code, queue: updated });
-        io.to(code).emit("archive_update", { roomCode: code, archive: getArchive(code) });
-        io.to(code).emit("ticket_left", { roomCode: code, token });
+        if (!sessionToken) {
+          return socket.emit("error", { message: "Token de sessão obrigatório para sair da fila." });
+        }
+        const decoded = jwt.verify(sessionToken, config.JWT_SECRET);
+        if (decoded.ticketToken !== token || decoded.roomCode !== code) {
+          return socket.emit("error", { message: "Sessão inválida para este ticket." });
+        }
+
+        leaveQueue(code, token);
+        emitQueueUpdate(io, code);
+        emitArchiveUpdate(io, code);
+        io.to(`${code}:staff`).emit("ticket_left", { roomCode: code, token });
         io.to(token).emit("ticket_left", { roomCode: code, token });
       } catch (err) {
-        socket.emit("error", { message: err.message });
+        socket.emit("error", { message: err.message || "Falha ao sair da fila." });
       }
     });
 
@@ -275,11 +302,12 @@ const registerSocketHandlers = (io) => {
 
       const called = callNext(code, counter);
       if (!called) return socket.emit("queue_empty", { roomCode: code });
-      io.to(code).emit("queue_update", { roomCode: code, queue: getQueue(code) });
-      io.to(code).emit("archive_update", { roomCode: code, archive: getArchive(code) });
-      io.to(code).emit("ticket_called", { roomCode: code, token: called.token, ticket: called, counter });
+      emitQueueUpdate(io, code);
+      emitArchiveUpdate(io, code);
+      io.to(`${code}:staff`).emit("ticket_called", { roomCode: code, token: called.token, ticket: called, counter });
       io.to(called.token).emit("ticket_called", { roomCode: code, token: called.token, ticket: called, counter });
-      io.to(code).emit("ticket_status", { roomCode: code, token: called.token, ticket: called });
+      io.to(`${code}:staff`).emit("ticket_status", { roomCode: code, token: called.token, ticket: called });
+      io.to(called.token).emit("ticket_status", { roomCode: code, token: called.token, ticket: called });
     });
 
     socket.on("host:call_specific", async ({ roomCode, token }) => {
@@ -301,11 +329,12 @@ const registerSocketHandlers = (io) => {
       if (!counter) return socket.emit("error", { message: "Escolha um guichê antes de chamar." });
       try {
         const called = callSpecific(code, token, counter);
-        io.to(code).emit("queue_update", { roomCode: code, queue: getQueue(code) });
-        io.to(code).emit("archive_update", { roomCode: code, archive: getArchive(code) });
-        io.to(code).emit("ticket_called", { roomCode: code, token: called.token, ticket: called, counter });
+        emitQueueUpdate(io, code);
+        emitArchiveUpdate(io, code);
+        io.to(`${code}:staff`).emit("ticket_called", { roomCode: code, token: called.token, ticket: called, counter });
         io.to(token).emit("ticket_called", { roomCode: code, token: called.token, ticket: called, counter });
-        io.to(code).emit("ticket_status", { roomCode: code, token: called.token, ticket: called });
+        io.to(`${code}:staff`).emit("ticket_status", { roomCode: code, token: called.token, ticket: called });
+        io.to(token).emit("ticket_status", { roomCode: code, token: called.token, ticket: called });
       } catch (err) {
         socket.emit("error", { message: err.message });
       }
@@ -317,10 +346,11 @@ const registerSocketHandlers = (io) => {
       if (!code) return;
       try {
         const served = confirmServed(code, token, { actor: socket.data.actor });
-        io.to(code).emit("archive_update", { roomCode: code, archive: getArchive(code) });
-        io.to(code).emit("ticket_served", { roomCode: code, token, ticket: served });
+        emitArchiveUpdate(io, code);
+        io.to(`${code}:staff`).emit("ticket_served", { roomCode: code, token, ticket: served });
         io.to(token).emit("ticket_served", { roomCode: code, token, ticket: served });
-        io.to(code).emit("ticket_status", { roomCode: code, token, ticket: served });
+        io.to(`${code}:staff`).emit("ticket_status", { roomCode: code, token, ticket: served });
+        io.to(token).emit("ticket_status", { roomCode: code, token, ticket: served });
       } catch (err) {
         socket.emit("error", { message: err.message });
       }
@@ -331,10 +361,10 @@ const registerSocketHandlers = (io) => {
       const code = activeRoomOrError(roomCode);
       if (!code) return;
       try {
-        const updated = removeTicket(code, token, { actor: socket.data.actor });
-        io.to(code).emit("queue_update", { roomCode: code, queue: updated });
-        io.to(code).emit("archive_update", { roomCode: code, archive: getArchive(code) });
-        io.to(code).emit("ticket_removed", { roomCode: code, token });
+        removeTicket(code, token, { actor: socket.data.actor });
+        emitQueueUpdate(io, code);
+        emitArchiveUpdate(io, code);
+        io.to(`${code}:staff`).emit("ticket_removed", { roomCode: code, token });
         io.to(token).emit("ticket_removed", { roomCode: code, token });
       } catch (err) {
         socket.emit("error", { message: err.message });
@@ -361,11 +391,12 @@ const registerSocketHandlers = (io) => {
         return socket.emit("error", { message: "Escolha um guichê antes de chamar." });
       try {
         const { ticket } = recallTicket(code, token, { mode, counter, category, actor: socket.data.actor });
-        io.to(code).emit("queue_update", { roomCode: code, queue: getQueue(code) });
-        io.to(code).emit("archive_update", { roomCode: code, archive: getArchive(code) });
+        emitQueueUpdate(io, code);
+        emitArchiveUpdate(io, code);
         if (mode === "counter") {
-          io.to(code).emit("ticket_called", { roomCode: code, token, ticket, counter: ticket.counter });
-          io.to(code).emit("ticket_recalled", {
+          io.to(`${code}:staff`).emit("ticket_called", { roomCode: code, token, ticket, counter: ticket.counter });
+          io.to(token).emit("ticket_called", { roomCode: code, token, ticket, counter: ticket.counter });
+          io.to(`${code}:staff`).emit("ticket_recalled", {
             roomCode: code,
             token,
             ticket,
@@ -380,7 +411,7 @@ const registerSocketHandlers = (io) => {
             category: ticket.category,
           });
         }
-        io.to(code).emit("ticket_status", { roomCode: code, token, ticket });
+        io.to(`${code}:staff`).emit("ticket_status", { roomCode: code, token, ticket });
         io.to(token).emit("ticket_status", { roomCode: code, token, ticket });
       } catch (err) {
         socket.emit("error", { message: err.message });
@@ -408,7 +439,7 @@ const registerSocketHandlers = (io) => {
           manual: true,
           actor: socket.data.actor,
         });
-        io.to(code).emit("queue_update", { roomCode: code, queue: getQueue(code) });
+        emitQueueUpdate(io, code);
         socket.emit("manual_added", { ticket });
       } catch (err) {
         socket.emit("error", { message: err.message });

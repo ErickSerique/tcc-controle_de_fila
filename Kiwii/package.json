@@ -2,17 +2,23 @@
   "name": "kiwii",
   "version": "2.0.0",
   "private": true,
-  "workspaces": ["server", "client"],
+  "workspaces": [
+    "server",
+    "client"
+  ],
   "scripts": {
     "dev": "concurrently --names SERVER,CLIENT --prefix-colors cyan,green \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
     "dev:server": "npm run dev --workspace=server",
     "dev:client": "npm run dev --workspace=client",
     "build": "npm run build --workspace=client",
+    "test:e2e": "playwright test",
+    "test:stress": "node scripts/stress-test.js",
     "db:migrate": "npm run migrate --workspace=server",
     "db:seed": "npm run seed --workspace=server",
     "install:all": "npm install"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "concurrently": "^8.2.0"
   }
 }

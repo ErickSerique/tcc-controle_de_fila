@@ -209,8 +209,10 @@ const getInviteInfo = async (token) => {
       return {
         token: tempRows[0].token,
         type: "temporary",
+        isTemporary: true,
         orgId: tempRows[0].org_id,
         orgName: tempRows[0].org_name,
+        org_name: tempRows[0].org_name,
         expiresAt: tempRows[0].expires_at,
       };
     }

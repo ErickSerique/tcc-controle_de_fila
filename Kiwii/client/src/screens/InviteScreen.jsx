@@ -36,6 +36,9 @@ export default function InviteScreen({ token, onAccepted, onRequireLogin }) {
     };
   }, [token, user]);
 
+  const isTemporaryInvite = Boolean(invite?.isTemporary || invite?.type === "temporary");
+  const inviteOrgName = invite?.orgName || invite?.org_name || "";
+
   const handleAction = async () => {
     if (!user) {
       onRequireLogin();
@@ -45,7 +48,7 @@ export default function InviteScreen({ token, onAccepted, onRequireLogin }) {
     setError("");
 
     try {
-      if (invite?.isTemporary) {
+      if (isTemporaryInvite) {
         await requestJoinOrg(token, applicantName || user?.profile?.name || user?.email);
         setPendingApproval(true);
       } else {
@@ -91,7 +94,7 @@ export default function InviteScreen({ token, onAccepted, onRequireLogin }) {
         </div>
 
         <h2 style={{ fontSize: "20px", fontWeight: 800, marginBottom: "8px", color: "var(--text)" }}>
-          {invite?.isTemporary ? "Entrar na Equipe" : "Convite para Instituição"}
+          {isTemporaryInvite ? "Entrar na Equipe" : "Convite para Instituição"}
         </h2>
 
         {loading ? (
@@ -142,7 +145,7 @@ export default function InviteScreen({ token, onAccepted, onRequireLogin }) {
               <Clock size={20} style={{ flexShrink: 0 }} />
               <div>
                 <strong style={{ display: "block", marginBottom: "4px" }}>Solicitação Enviada!</strong>
-                Você entrou na fila de aprovação da instituição <strong>{invite?.org_name}</strong>. Assim que o administrador aprovar sua entrada, você terá acesso à equipe.
+                Você entrou na fila de aprovação da instituição <strong>{inviteOrgName}</strong>. Assim que o administrador aprovar sua entrada, você terá acesso à equipe.
               </div>
             </div>
             <button className="btn btn-primary" onClick={() => (window.location.href = "/")} style={{ width: "100%", padding: "12px" }}>
@@ -171,15 +174,15 @@ export default function InviteScreen({ token, onAccepted, onRequireLogin }) {
           </div>
         ) : (
           <div style={{ marginTop: "16px" }}>
-            {invite?.isTemporary ? (
+            {isTemporaryInvite ? (
               <p style={{ color: "var(--text-secondary)", fontSize: "14px", lineHeight: 1.6, marginBottom: "20px" }}>
                 Você está acessando um link de convite temporário para a instituição{" "}
-                <strong style={{ color: "var(--text)" }}>{invite.org_name}</strong>.
+                <strong style={{ color: "var(--text)" }}>{inviteOrgName}</strong>.
               </p>
             ) : (
               <p style={{ color: "var(--text-secondary)", fontSize: "14px", lineHeight: 1.6, marginBottom: "20px" }}>
                 Você foi convidado para fazer parte da instituição{" "}
-                <strong style={{ color: "var(--text)" }}>{invite.org_name}</strong> com o cargo de{" "}
+                <strong style={{ color: "var(--text)" }}>{inviteOrgName}</strong> com o cargo de{" "}
                 <strong style={{ color: "var(--primary)" }}>{ROLE_LABELS[invite.role] || invite.role}</strong>.
               </p>
             )}
@@ -199,7 +202,7 @@ export default function InviteScreen({ token, onAccepted, onRequireLogin }) {
               </div>
             ) : (
               <div>
-                {invite?.isTemporary && (
+                {isTemporaryInvite && (
                   <div style={{ marginBottom: "16px", textAlign: "left" }}>
                     <label className="mono" style={{ fontSize: "11px", color: "var(--text-secondary)", display: "block", marginBottom: "6px", textTransform: "uppercase" }}>
                       Seu Nome Completo
@@ -220,7 +223,7 @@ export default function InviteScreen({ token, onAccepted, onRequireLogin }) {
                 >
                   {submitting
                     ? "Enviando solicitação..."
-                    : invite?.isTemporary
+                    : isTemporaryInvite
                     ? "Solicitar Entrada na Equipe"
                     : "Aceitar Convite e Entrar"}
                 </button>

@@ -96,8 +96,10 @@ const ClientCheckinScreen = ({ initialCode, onJoined, onBack }) => {
       setError("Esta fila está trancada e não está aceitando novos clientes.");
       return;
     }
-    if (!name.trim()) {
-      setError("Informe seu nome.");
+    const trimmedName = name.trim();
+    const alphaNumCount = (trimmedName.match(/[\p{L}\p{N}]/gu) || []).length;
+    if (!trimmedName || alphaNumCount < 2) {
+      setError("Informe um nome válido (pelo menos 2 letras ou números).");
       return;
     }
 
@@ -124,7 +126,7 @@ const ClientCheckinScreen = ({ initialCode, onJoined, onBack }) => {
       try {
         localStorage.setItem(
           "kiwii_active_ticket",
-          JSON.stringify({ ticket: data.ticket, room })
+          JSON.stringify({ ticket: data.ticket, room, sessionToken: data.sessionToken })
         );
       } catch {}
 
@@ -248,10 +250,10 @@ const ClientCheckinScreen = ({ initialCode, onJoined, onBack }) => {
               <input
                 className="input mono"
                 placeholder="ABC123"
-                maxLength={6}
                 value={code}
                 onChange={(e) => {
-                  setCode(e.target.value.toUpperCase());
+                  const cleaned = e.target.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 6);
+                  setCode(cleaned);
                   setError("");
                 }}
                 onKeyDown={(e) => e.key === "Enter" && code.length === 6 && validateRoom()}

@@ -131,10 +131,15 @@ const getOrgRole = async (userId, orgId) => getMemberRole(orgId, userId);
 
 // ── Role check ───────────────────────────────────────────────────
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const requireRole = (minRole = "operator") => async (req, res, next) => {
   const orgId = req.headers["x-org-id"] || req.body?.orgId || req.params?.orgId;
   if (!orgId) {
     return res.status(400).json({ error: "Header X-Org-Id ausente." });
+  }
+  if (!UUID_RE.test(String(orgId))) {
+    return res.status(400).json({ error: "ID de organização inválido." });
   }
 
   req.orgId = orgId;

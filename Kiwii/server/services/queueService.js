@@ -15,28 +15,39 @@ const { logAction } = require("./logService");
  */
 
 // ── Regras de Prioridade Automática (M5 & Campos Customizáveis) ─
-const calculateAgeFromDateStr = (dateStr) => {
+const parseCalendarDate = (dateStr) => {
   if (!dateStr || typeof dateStr !== "string") return null;
   const str = dateStr.trim();
   let day, month, year;
-  if (str.includes("/")) {
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
     const parts = str.split("/");
-    if (parts.length === 3) {
-      day = parseInt(parts[0], 10);
-      month = parseInt(parts[1], 10) - 1;
-      year = parseInt(parts[2], 10);
-    }
-  } else if (str.includes("-")) {
+    day = parseInt(parts[0], 10);
+    month = parseInt(parts[1], 10) - 1;
+    year = parseInt(parts[2], 10);
+  } else if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
     const parts = str.split("-");
-    if (parts.length === 3) {
-      year = parseInt(parts[0], 10);
-      month = parseInt(parts[1], 10) - 1;
-      day = parseInt(parts[2], 10);
-    }
+    year = parseInt(parts[0], 10);
+    month = parseInt(parts[1], 10) - 1;
+    day = parseInt(parts[2], 10);
+  } else {
+    return null;
   }
-  if (!day || isNaN(month) || !year || year < 1900) return null;
-  const birth = new Date(year, month, day);
-  if (isNaN(birth.getTime())) return null;
+  if (!day || isNaN(month) || !year || year < 1900 || year > 2100) return null;
+  const parsed = new Date(year, month, day);
+  if (
+    isNaN(parsed.getTime()) ||
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+  return parsed;
+};
+
+const calculateAgeFromDateStr = (dateStr) => {
+  const birth = parseCalendarDate(dateStr);
+  if (!birth) return null;
 
   const today = new Date();
   let age = today.getFullYear() - birth.getFullYear();
@@ -138,19 +149,41 @@ const joinQueue = (roomCode, { name, category, manual = false, customData = {}, 
   }
 
   const cleanName = name?.toString().trim();
-  if (!cleanName || cleanName.length < 2) {
-    throw new Error("Nome deve ter pelo menos 2 caracteres.");
+  const alphaNumCount = (cleanName?.match(/[\p{L}\p{N}]/gu) || []).length;
+  if (!cleanName || cleanName.length < 2 || alphaNumCount < 2) {
+    throw new Error("Nome deve ter pelo menos 2 caracteres válidos.");
   }
 
   const catConfig = room.categories.find((c) => c.name === category) || room.categories[0];
   if (!catConfig) throw new Error("Categoria inválida.");
 
-  // Validação dos campos obrigatórios configurados pelo host
+  // Validação dos campos obrigatórios e tipagem dos campos personalizados
   for (const field of room.customFields || []) {
-    if (field.required) {
-      const val = customData[field.id];
-      if (val === undefined || val === null || val === "" || (Array.isArray(val) && val.length === 0)) {
-        throw new Error(`O campo "${field.label}" é obrigatório.`);
+    const val = customData[field.id];
+    const isEmpty =
+      val === undefined ||
+      val === null ||
+      val === "" ||
+      (typeof val === "string" && val.trim() === "") ||
+      (Array.isArray(val) && val.length === 0);
+
+    if (field.required && isEmpty) {
+      throw new Error(`O campo "${field.label}" é obrigatório.`);
+    }
+    if (!isEmpty) {
+      if (field.type === "date" && !parseCalendarDate(String(val))) {
+        throw new Error(`Data inválida no campo "${field.label}".`);
+      }
+      if (field.type === "number" && (Number.isNaN(Number(val)) || !Number.isFinite(Number(val)))) {
+        throw new Error(`Número inválido no campo "${field.label}".`);
+      }
+      if (
+        field.type === "select" &&
+        Array.isArray(field.options) &&
+        field.options.length > 0 &&
+        !field.options.includes(String(val))
+      ) {
+        throw new Error(`Opção inválida no campo "${field.label}".`);
       }
     }
   }
@@ -455,6 +488,25 @@ const getArchive = (roomCode) => {
   return room.archive;
 };
 
+const sanitizePublicTicket = (t) => ({
+  id: t.id,
+  code: t.code,
+  ticketNumber: t.ticketNumber,
+  name: t.name,
+  category: t.category,
+  priority: t.priority,
+  tma: t.tma,
+  status: t.status,
+  counter: t.counter,
+  isRecall: !!t.isRecall,
+  position: t.position,
+  estimatedWait: t.estimatedWait,
+  joinedAt: t.joinedAt,
+  calledAt: t.calledAt,
+});
+
+const sanitizePublicList = (list = []) => list.map(sanitizePublicTicket);
+
 module.exports = {
   joinQueue,
   callNext,
@@ -467,4 +519,6 @@ module.exports = {
   getQueue,
   getArchive,
   evaluateAutoPriority,
+  sanitizePublicTicket,
+  sanitizePublicList,
 };

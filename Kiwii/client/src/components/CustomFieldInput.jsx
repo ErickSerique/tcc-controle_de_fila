@@ -224,7 +224,18 @@ export const validateCustomFields = (fields, values = {}) => {
         return `Preencha a data completa (DD/MM/AAAA) em: ${field.label}`;
       }
       const [d, m, y] = masked.split("/").map(Number);
-      if (m < 1 || m > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) {
+      const parsed = new Date(y, m - 1, d);
+      if (
+        m < 1 ||
+        m > 12 ||
+        d < 1 ||
+        d > 31 ||
+        y < 1900 ||
+        y > 2100 ||
+        parsed.getFullYear() !== y ||
+        parsed.getMonth() !== m - 1 ||
+        parsed.getDate() !== d
+      ) {
         return `Data inválida em: ${field.label}`;
       }
     }

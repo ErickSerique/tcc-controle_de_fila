@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Ponto de entrada do servidor.
  * Inicializa Express, Socket.io, PostgreSQL pool e modo híbrido.
  */
@@ -24,6 +24,7 @@ const registerSocketHandlers = require("./socket/handlers");
 
 // ── Express ───────────────────────────────────────────────────────
 const app = express();
+app.set("trust proxy", 1);
 const httpServer = http.createServer(app);
 
 // ── CORS & Socket.io ─────────────────────────────────────────────

@@ -228,7 +228,7 @@ router.post("/:orgId/invites", requireAuth, requireRole("admin"), async (req, re
 router.get("/:orgId/saved-rooms", requireAuth, requireRole("operator"), async (req, res) => {
   try {
     const rooms = await orgService.listSavedRooms(req.params.orgId);
-    res.json({ rooms });
+    res.json({ rooms, savedRooms: rooms });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

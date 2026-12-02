@@ -104,14 +104,27 @@ const Router = () => {
     }
   });
 
-  // Limpa rota da barra de endereços após captura do deep link (sem recarregar)
+  // Sincroniza estado inicial e botão Voltar do navegador (popstate)
   useEffect(() => {
-    if (directInviteToken || directJoinCode) {
-      if (window.history.replaceState) {
-        window.history.replaceState({}, "", "/");
-      }
+    if (window.history.replaceState) {
+      const targetUrl = directInviteToken || directJoinCode ? "/" : window.location.pathname;
+      window.history.replaceState({ screen, ctx }, "", targetUrl);
     }
-  }, [directInviteToken, directJoinCode]);
+
+    const handlePopState = (event) => {
+      const nextScreen = event.state?.screen || "landing";
+      const nextCtx = event.state?.ctx || {};
+      setCtx(nextCtx);
+      setScreen(nextScreen);
+      try {
+        sessionStorage.setItem("kiwii_screen", nextScreen);
+        sessionStorage.setItem("kiwii_ctx", JSON.stringify(nextCtx));
+      } catch {}
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   // Modo monitor em tela cheia (TV externa)
   if (monitorRoomCode) {
@@ -125,6 +138,9 @@ const Router = () => {
       sessionStorage.setItem("kiwii_screen", target);
       sessionStorage.setItem("kiwii_ctx", JSON.stringify(data));
     } catch {}
+    if (window.history.pushState) {
+      window.history.pushState({ screen: target, ctx: data }, "", "/");
+    }
   };
 
   if (loading) {

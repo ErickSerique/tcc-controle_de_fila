@@ -7,6 +7,14 @@
  * configurados pelo host, se houver.
  */
 
+const escapeHtml = (str) =>
+  String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
 const STATUS_LABELS = {
   served: "Atendido",
   removed_by_host: "Removido pelo Host",
@@ -132,14 +140,14 @@ export const exportToExcel = (report) => {
       </style>
     </head>
     <body>
-      <h2>Relatório de Atendimentos — Sala ${report.roomCode || report.room_code || ""}</h2>
-      <p>Data: ${new Date().toLocaleDateString("pt-BR")} | Total Atendidos: ${report.total_served ?? report.stats?.served ?? report.tickets.filter(t => t.status === "served").length}</p>
+      <h2>Relatório de Atendimentos — Sala ${escapeHtml(report.roomCode || report.room_code || "")}</h2>
+      <p>Data: ${new Date().toLocaleDateString("pt-BR")} | Total Atendidos: ${Number(report.total_served ?? report.stats?.served ?? report.tickets.filter(t => t.status === "served").length) || 0}</p>
       <table>
         <thead>
-          <tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr>
+          <tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr>
         </thead>
         <tbody>
-          ${rows.map((row) => `<tr>${row.map((c) => `<td>${c ?? ""}</td>`).join("")}</tr>`).join("")}
+          ${rows.map((row) => `<tr>${row.map((c) => `<td>${escapeHtml(c ?? "")}</td>`).join("")}</tr>`).join("")}
         </tbody>
       </table>
     </body>
@@ -186,16 +194,16 @@ export const exportToPDF = (report) => {
 
       return `
       <tr>
-        <td><strong>${t.code || t.ticketNumber || t.token}</strong></td>
-        <td>${t.name}</td>
-        <td>${t.category}</td>
-        <td>${priorityLabel}</td>
-        <td>${t.counter || "-"}</td>
-        <td>${statusLabel}</td>
+        <td><strong>${escapeHtml(t.code || t.ticketNumber || t.token)}</strong></td>
+        <td>${escapeHtml(t.name)}</td>
+        <td>${escapeHtml(t.category)}</td>
+        <td>${escapeHtml(priorityLabel)}</td>
+        <td>${escapeHtml(t.counter || "-")}</td>
+        <td>${escapeHtml(statusLabel)}</td>
         <td>${joinedTime ? new Date(joinedTime).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "-"}</td>
         <td>${calledTime ? new Date(calledTime).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "-"}</td>
         <td>${servedTime ? new Date(servedTime).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "-"}</td>
-        <td>${waitReal}</td>
+        <td>${escapeHtml(waitReal)}</td>
       </tr>
     `;
     })
@@ -254,8 +262,8 @@ export const exportToPDF = (report) => {
 
       return `
     <div style="font-size: 11px; padding: 4px 0; border-bottom: 1px solid #f3f4f6; color: #4b5563;">
-      <span style="color: #9ca3af; font-family: monospace;">[${timeStr}]</span>
-      <strong>${actorName}:</strong> ${actionName}${detailsText}
+      <span style="color: #9ca3af; font-family: monospace;">[${escapeHtml(timeStr)}]</span>
+      <strong>${escapeHtml(actorName)}:</strong> ${escapeHtml(actionName)}${escapeHtml(detailsText)}
     </div>
   `;
     })
@@ -272,7 +280,7 @@ export const exportToPDF = (report) => {
     <html lang="pt-BR">
     <head>
       <meta charset="utf-8">
-      <title>Relatório de Atendimento - ${roomCode}</title>
+      <title>Relatório de Atendimento - ${escapeHtml(roomCode)}</title>
       <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 24px; line-height: 1.4; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #059669; padding-bottom: 12px; margin-bottom: 16px; }
@@ -300,7 +308,7 @@ export const exportToPDF = (report) => {
       </div>
       <div class="header">
         <div>
-          <h1>Relatório de Sessão — Sala ${roomCode}</h1>
+          <h1>Relatório de Sessão — Sala ${escapeHtml(roomCode)}</h1>
           <p>Emitido em ${dateStr}</p>
         </div>
         <div style="text-align: right;">

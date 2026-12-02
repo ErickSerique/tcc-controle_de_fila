@@ -122,7 +122,11 @@ const LandingScreen = ({ onNavigate }) => {
 
     const handleQueueUpdate = ({ roomCode, queue }) => {
       if (roomCode?.toUpperCase() !== room.code?.toUpperCase()) return;
-      const me = queue.find((t) => t.token === ticket.token);
+      const me = queue.find(
+        (t) =>
+          (ticket.id && t.id === ticket.id) ||
+          (t.token && t.token === ticket.token)
+      );
       if (!me) return;
       setActiveTicketData((prev) => {
         if (!prev) return null;
@@ -226,7 +230,7 @@ const LandingScreen = ({ onNavigate }) => {
       .finally(() => setLoadingRooms(false));
 
     fetchSavedRooms(activeOrg.id)
-      .then((data) => setSavedRooms(data.savedRooms || []))
+      .then((data) => setSavedRooms(data.savedRooms || data.rooms || []))
       .catch(() => setSavedRooms([]));
 
     if (["admin", "owner"].includes(activeOrg.role)) {
@@ -239,8 +243,8 @@ const LandingScreen = ({ onNavigate }) => {
   const handleOpenSavedRoom = async (savedRoom) => {
     setOpeningSavedRoomId(savedRoom.id);
     try {
-      const room = await openDayRoom(activeOrg.id, { savedRoomId: savedRoom.id });
-      onNavigate("host-panel", { roomCode: room.code });
+      const data = await openDayRoom(activeOrg.id, { savedRoomId: savedRoom.id });
+      onNavigate("host-panel", { roomCode: data.code || data.room?.code, room: data.room });
     } catch (err) {
       alert(`Erro ao abrir sala: ${err.message}`);
     } finally {
@@ -261,9 +265,10 @@ const LandingScreen = ({ onNavigate }) => {
     setIsSubmitting(true);
     setOrgError("");
     try {
-      const org = await createOrg(newOrgName.trim());
+      const res = await createOrg(newOrgName.trim());
+      const createdOrg = res.org || res;
       await refreshOrgs();
-      switchOrg(org);
+      switchOrg({ ...createdOrg, role: createdOrg.role || "admin" });
       setNewOrgName("");
       setShowCreateModal(false);
     } catch (err) {
@@ -278,9 +283,10 @@ const LandingScreen = ({ onNavigate }) => {
     setIsSubmitting(true);
     setOrgError("");
     try {
-      const updated = await updateOrg(activeOrg.id, { name: editOrgName.trim() });
+      const res = await updateOrg(activeOrg.id, { name: editOrgName.trim() });
+      const updatedOrg = res.org || res;
       await refreshOrgs();
-      switchOrg(updated);
+      switchOrg({ ...updatedOrg, role: updatedOrg.role || activeOrg.role });
       setShowSettingsModal(false);
     } catch (err) {
       setOrgError(err.message);

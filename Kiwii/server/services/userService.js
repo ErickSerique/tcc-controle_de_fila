@@ -81,8 +81,9 @@ const deleteUserAccount = async (userId) => {
       );
     }
 
-    // 3. Remove convites enviados pelo usuário
+    // 3. Remove convites enviados pelo usuário e desvincula invited_by em org_members
     await client.query(`DELETE FROM org_invites WHERE invited_by = $1`, [userId]);
+    await client.query(`UPDATE org_members SET invited_by = NULL WHERE invited_by = $1`, [userId]);
 
     // 4. Desvincula salas abertas ou fechadas pelo usuário (para manter histórico de sala)
     await client.query(
@@ -94,10 +95,17 @@ const deleteUserAccount = async (userId) => {
       [userId]
     );
 
-    // 5. Desvincula relatórios históricos gerados pelo usuário (se tabela existir)
-    await client.query(
-      `UPDATE reports SET generated_by = NULL WHERE generated_by = $1`
-    ).catch(() => {});
+    // 5. Desvincula relatórios históricos gerados pelo usuário (verifica existência antes para não abortar a transação)
+    const tblRes = await client.query(
+      `SELECT to_regclass('public.session_reports') AS sr, to_regclass('public.reports') AS rp`
+    );
+    const tblCheck = tblRes?.rows || [];
+    if (tblCheck[0]?.sr) {
+      await client.query(`UPDATE session_reports SET generated_by = NULL WHERE generated_by = $1`, [userId]);
+    }
+    if (tblCheck[0]?.rp) {
+      await client.query(`UPDATE reports SET generated_by = NULL WHERE generated_by = $1`, [userId]);
+    }
 
     // 6. Remove associações restantes de org_members
     await client.query(`DELETE FROM org_members WHERE user_id = $1`, [userId]);

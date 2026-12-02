@@ -73,7 +73,7 @@ const MonitorScreen = ({ roomCode }) => {
           ) : (
             <div style={{ display: "grid", gap: "16px" }}>
               {callingNow.map((t) => (
-                <div key={t.token} className="card animate-glow" style={{ padding: "28px 32px", border: "2px solid var(--warn)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div key={t.id || t.token || t.code} className="card animate-glow" style={{ padding: "28px 32px", border: "2px solid var(--warn)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <div>
                     <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                       {(t.code || t.ticketNumber) && (
@@ -107,7 +107,7 @@ const MonitorScreen = ({ roomCode }) => {
               </div>
             ) : (
               nextUp.map((t, i) => (
-                <div key={t.token} style={{ display: "flex", alignItems: "center", gap: "16px", padding: "18px 24px", borderBottom: i < nextUp.length - 1 ? "1px solid var(--border)" : "none" }}>
+                <div key={t.id || t.token || t.code} style={{ display: "flex", alignItems: "center", gap: "16px", padding: "18px 24px", borderBottom: i < nextUp.length - 1 ? "1px solid var(--border)" : "none" }}>
                   <div className="mono" style={{ fontSize: "22px", fontWeight: 800, color: i === 0 ? "var(--accent)" : "var(--text-muted)", minWidth: "36px" }}>
                     {t.position}
                   </div>

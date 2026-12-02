@@ -103,7 +103,11 @@ const LiveTicketScreen = ({ ticket: initialTicket, room, onBack }) => {
 
     const handleQueueUpdate = ({ roomCode, queue }) => {
       if (roomCode?.toUpperCase() !== room.code?.toUpperCase()) return;
-      const me = queue.find((t) => t.token === initialTicket.token);
+      const me = queue.find(
+        (t) =>
+          (initialTicket.id && t.id === initialTicket.id) ||
+          (t.token && t.token === initialTicket.token)
+      );
       if (!me) return;
 
       if (prevPositionRef.current && me.position < prevPositionRef.current) {
@@ -115,7 +119,7 @@ const LiveTicketScreen = ({ ticket: initialTicket, room, onBack }) => {
         (t) => t.category === me.category && t.position < me.position
       ).length;
       setAheadInCategory(ahead);
-      setTicket(me);
+      setTicket((prev) => ({ ...prev, ...me }));
       setIsNext(me.position === 1);
     };
 
@@ -217,9 +221,17 @@ const LiveTicketScreen = ({ ticket: initialTicket, room, onBack }) => {
   }, [initialTicket, room]);
 
   const confirmLeaveQueue = () => {
+    let savedSessionToken = sessionStorage.getItem("session_token");
+    if (!savedSessionToken) {
+      try {
+        const saved = JSON.parse(localStorage.getItem("kiwii_active_ticket") || "{}");
+        savedSessionToken = saved.sessionToken || null;
+      } catch {}
+    }
     socket.emit("client:leave", {
       roomCode: room.code,
       token: initialTicket.token,
+      sessionToken: savedSessionToken,
     });
     setTerminalStatus("left_voluntarily");
     localStorage.removeItem("kiwii_active_ticket");

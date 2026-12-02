@@ -158,11 +158,24 @@ export const AuthProvider = ({ children }) => {
   }, [loadUserData, loadFromLocalSession]);
 
   // ── Ações de Autenticação (apenas e-mail + senha) ─────────────
+  const translateAuthError = (msg = "") => {
+    const m = msg.toLowerCase();
+    if (m.includes("invalid login credentials")) return "E-mail ou senha incorretos.";
+    if (m.includes("email not confirmed")) return "Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.";
+    if (m.includes("user already registered")) return "Este e-mail já está cadastrado.";
+    if (m.includes("password should be at least")) return "A senha deve ter no mínimo 6 caracteres.";
+    if (m.includes("rate limit") || m.includes("too many requests"))
+      return "Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.";
+    if (m.includes("unable to validate email") || m.includes("invalid email"))
+      return "Formato de e-mail inválido.";
+    return msg || "Erro ao autenticar. Tente novamente.";
+  };
+
   const signInWithEmail = async (email, password) => {
     setAuthError(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      setAuthError(error.message);
+      setAuthError(translateAuthError(error.message));
       return false;
     }
     return true;
@@ -176,7 +189,7 @@ export const AuthProvider = ({ children }) => {
       options: { data: { full_name: name } },
     });
     if (error) {
-      setAuthError(error.message);
+      setAuthError(translateAuthError(error.message));
       return false;
     }
     return true;

@@ -27,9 +27,10 @@ const OrgSetupScreen = ({ onReady, onBack }) => {
     setLoading(true);
     setError("");
     try {
-      const org = await createOrg(orgName.trim());
+      const res = await createOrg(orgName.trim());
+      const createdOrg = res.org || res;
       await refreshOrgs();
-      switchOrg(org);
+      switchOrg({ ...createdOrg, role: createdOrg.role || "admin" });
       onReady();
     } catch (err) {
       setError(err.message);

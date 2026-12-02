@@ -23,8 +23,8 @@ const OfflineBanner = () => {
     };
   }, []);
 
-  // Só exibe se estiver operando em modo offline E a rede do dispositivo estiver realmente desconectada
-  if (!isOffline || !isNetworkOffline) return null;
+  // Exibe sempre que a rede do dispositivo estiver offline (ou em modo sessão local offline)
+  if (!isNetworkOffline && !isOffline) return null;
 
   return (
     <div
@@ -49,7 +49,9 @@ const OfflineBanner = () => {
     >
       <WifiOff size={16} />
       <span>
-        Modo Offline ativo — operando com sessão local. Os dados serão sincronizados quando a conexão for restaurada.
+        {isOffline
+          ? "Modo Offline ativo — operando com sessão local. Os dados serão sincronizados quando a conexão for restaurada."
+          : "Sem conexão com a internet — operando offline. Aguardando reconexão..."}
       </span>
     </div>
   );

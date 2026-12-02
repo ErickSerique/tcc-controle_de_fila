@@ -1,7 +1,8 @@
 const express = require("express");
 const { body, param, validationResult } = require("express-validator");
-const { joinQueue, getQueue } = require("../services/queueService");
-const { signSessionToken } = require("../middleware/validateToken");
+const { joinQueue, getQueue, sanitizePublicList } = require("../services/queueService");
+const { validateTicketToken, signSessionToken } = require("../middleware/validateToken");
+const { joinQueueLimiter } = require("../middleware/rateLimiter");
 const { roomExists } = require("../services/roomService");
 
 const router = express.Router();
@@ -15,6 +16,7 @@ const validate = (req, res, next) => {
 // ── POST /api/queue/join — Cliente entra na fila ────────────────
 router.post(
   "/join",
+  joinQueueLimiter,
   [
     body("roomCode").trim().isAlphanumeric().isLength({ min: 6, max: 6 }),
     body("name").trim().isLength({ min: 2, max: 80 }).escape(),
@@ -36,7 +38,12 @@ router.post(
 
       const io = req.app.get("io");
       if (io) {
-        io.to(code).emit("queue_update", { roomCode: code, queue: getQueue(code) });
+        const currentQueue = getQueue(code);
+        io.to(`${code}:staff`).emit("queue_update", { roomCode: code, queue: currentQueue });
+        io.to(`${code}:public`).emit("queue_update", {
+          roomCode: code,
+          queue: sanitizePublicList(currentQueue),
+        });
       }
 
       res.status(201).json({ ticket, sessionToken });
@@ -53,7 +60,7 @@ router.get(
   validate,
   (req, res) => {
     try {
-      res.json({ queue: getQueue(req.params.roomCode.toUpperCase()) });
+      res.json({ queue: sanitizePublicList(getQueue(req.params.roomCode.toUpperCase())) });
     } catch (err) {
       res.status(404).json({ error: err.message });
     }

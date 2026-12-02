@@ -53,8 +53,8 @@ const ProfileModal = ({ open, onClose }) => {
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
 
   useEffect(() => {
-    if (open && user) {
-      setName(user.profile?.name ?? user.email?.split("@")[0] ?? "");
+    if (open) {
+      setName(user?.profile?.name ?? user?.email?.split("@")[0] ?? "");
       setNameSuccess(false);
       setNameError("");
       setCurrentPassword("");
@@ -67,7 +67,8 @@ const ProfileModal = ({ open, onClose }) => {
       setDeleteError("");
       setShowConfirmDialog(false);
     }
-  }, [open, user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, user?.id]);
 
   const handleSaveName = async (e) => {
     e.preventDefault();

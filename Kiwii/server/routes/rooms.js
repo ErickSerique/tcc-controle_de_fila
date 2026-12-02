@@ -6,7 +6,8 @@
  */
 const express = require("express");
 const { body, param, validationResult } = require("express-validator");
-const { requireAuth, requireRole } = require("../middleware/auth");
+const { requireAuth, requireRole, hasRole } = require("../middleware/auth");
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const { requireRoomStaff } = require("../middleware/requireStaffRole");
 const { createLimiter } = require("../middleware/rateLimiter");
 const {
@@ -69,7 +70,7 @@ router.post(
   }
 );
 
-// ── POST /api/rooms/open-day — Abrir o dia a partir de sala salva ou direta (Operador ou Admin) ──
+// ── POST /api/rooms/open-day — Abrir o dia a partir de sala salva ou direta (Operador só via sala salva) ──
 router.post(
   "/open-day",
   requireAuth,
@@ -78,25 +79,35 @@ router.post(
   async (req, res) => {
     try {
       const { savedRoomId, name, categories, counters, customFields, priorityRules } = req.body;
+      const isAdmin = hasRole(req.orgRole, "admin");
+
+      if (!isAdmin && !savedRoomId) {
+        return res.status(403).json({
+          error: "Apenas Administradores podem abrir salas personalizadas sem um modelo salvo.",
+        });
+      }
+
       let roomConfig = { name, categories, counters, customFields, priorityRules };
 
       if (savedRoomId) {
-        try {
-          const { rows } = await pool.query(
-            `SELECT * FROM saved_rooms WHERE id = $1 AND org_id = $2`,
-            [savedRoomId, req.orgId]
-          );
-          if (rows.length > 0) {
-            const sr = rows[0];
-            roomConfig = {
-              name: sr.name,
-              categories: typeof sr.categories === "string" ? JSON.parse(sr.categories) : sr.categories,
-              counters: typeof sr.counters === "string" ? JSON.parse(sr.counters) : sr.counters,
-              customFields: typeof sr.custom_fields === "string" ? JSON.parse(sr.custom_fields) : sr.custom_fields,
-              priorityRules: typeof sr.priority_rules === "string" ? JSON.parse(sr.priority_rules) : sr.priority_rules,
-            };
-          }
-        } catch {}
+        if (!UUID_RE.test(String(savedRoomId))) {
+          return res.status(400).json({ error: "ID de sala salva inválido." });
+        }
+        const { rows } = await pool.query(
+          `SELECT * FROM saved_rooms WHERE id = $1 AND org_id = $2`,
+          [savedRoomId, req.orgId]
+        );
+        if (rows.length === 0) {
+          return res.status(404).json({ error: "Sala salva não encontrada nesta organização." });
+        }
+        const sr = rows[0];
+        roomConfig = {
+          name: sr.name,
+          categories: typeof sr.categories === "string" ? JSON.parse(sr.categories) : sr.categories,
+          counters: typeof sr.counters === "string" ? JSON.parse(sr.counters) : sr.counters,
+          customFields: typeof sr.custom_fields === "string" ? JSON.parse(sr.custom_fields) : sr.custom_fields,
+          priorityRules: typeof sr.priority_rules === "string" ? JSON.parse(sr.priority_rules) : sr.priority_rules,
+        };
       }
 
       const room = createRoom({
@@ -138,6 +149,9 @@ router.get("/meta/history", requireAuth, requireRole("operator"), handleHistory)
 // ── GET /api/rooms/history/:id & /api/rooms/meta/history/:id ─────
 const handleHistorySession = async (req, res) => {
   try {
+    if (!UUID_RE.test(String(req.params.id || ""))) {
+      return res.status(400).json({ error: "ID de sessão inválido." });
+    }
     const session = await getHistorySession(req.params.id);
     if (!session || (session.orgId && session.orgId !== req.orgId)) {
       return res.status(404).json({ error: "Sessão não encontrada." });
