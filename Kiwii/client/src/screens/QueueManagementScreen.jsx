@@ -349,9 +349,9 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
   return (
     <div
       style={{
-        minHeight: "100vh",
+        minHeight: "100dvh",
         background: "var(--bg)",
-        padding: "16px 20px 40px",
+        padding: "16px 16px 84px",
         maxWidth: "1040px",
         margin: "0 auto",
       }}
@@ -608,11 +608,8 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
 
       {/* ── Estatísticas do Dia ── */}
       <div
-        className="animate-fade"
+        className="animate-fade kiwii-stats-grid"
         style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
-          gap: "10px",
           marginBottom: "20px",
         }}
       >
@@ -648,11 +645,8 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
 
       {/* ── QR Code + Ações de chamada ── */}
       <div
-        className="animate-fade"
+        className="animate-fade kiwii-qr-actions-grid"
         style={{
-          display: "grid",
-          gridTemplateColumns: "auto 1fr",
-          gap: "16px",
           marginBottom: "20px",
         }}
       >
@@ -708,12 +702,12 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
             )}
           </div>
 
-          <div style={{ display: "flex", gap: "10px" }}>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
             <button
               className="btn btn-primary"
               onClick={callNext}
               disabled={queue.length === 0 || callLoading}
-              style={{ flex: 1, fontSize: "15px", minHeight: "48px", fontWeight: 700 }}
+              style={{ flex: "1 1 180px", fontSize: "15px", minHeight: "48px", fontWeight: 700 }}
             >
               {callLoading ? (
                 <>
@@ -731,7 +725,7 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
                 setManualError("");
                 setManualModal(true);
               }}
-              style={{ fontSize: "13px", minHeight: "48px", padding: "0 18px" }}
+              style={{ flex: "1 1 170px", fontSize: "13px", minHeight: "48px", padding: "0 18px" }}
             >
               <Plus size={15} /> Adicionar Manualmente
             </button>
@@ -846,21 +840,21 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
                       </span>
                     </td>
                     <td style={{ padding: "12px 14px" }}>
-                      <div style={{ display: "flex", gap: "6px" }}>
+                      <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                         <button
                           className="btn"
                           onClick={() => callSpecificTicket(t.token)}
-                          style={{ padding: "6px 10px", fontSize: "12px" }}
+                          style={{ padding: "8px 12px", fontSize: "12px" }}
                         >
                           Chamar
                         </button>
                         <button
                           className="btn"
                           onClick={() => removeTicket(t.token)}
-                          style={{ padding: "6px", color: "var(--danger)", borderColor: "var(--danger-glow)" }}
+                          style={{ padding: "8px 10px", color: "var(--danger)", borderColor: "var(--danger-glow)" }}
                           aria-label="Remover"
                         >
-                          <X size={14} />
+                          <X size={15} />
                         </button>
                       </div>
                     </td>
@@ -900,6 +894,8 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: "12px",
                   padding: "12px 16px",
                   borderRadius: "10px",
                   background: "var(--surface-hover)",

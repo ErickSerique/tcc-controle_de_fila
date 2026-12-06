@@ -215,3 +215,54 @@ select.input {
 .animate-glow  { animation: pulseGlow 2.4s ease-in-out infinite; }
 .animate-shake { animation: shake 0.4s ease; }
 .spin          { animation: spin 0.8s linear infinite; }
+
+/* ─── Responsive Helpers (Mobile-First UI) ───────────────────── */
+.kiwii-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.kiwii-stats-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.kiwii-qr-actions-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+}
+
+.kiwii-cat-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 140px;
+  gap: 10px;
+  align-items: end;
+}
+
+.kiwii-topbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+  position: relative;
+  z-index: 150;
+}
+
+@media (max-width: 640px) {
+  h1 { font-size: 1.65rem; }
+  h2 { font-size: 1.35rem; }
+  .card { padding: 16px; border-radius: 12px; }
+  .btn { min-height: 40px; padding: 9px 14px; }
+  .btn-sm { min-height: 36px; padding: 7px 12px; }
+  .kiwii-stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .kiwii-stats-3 { grid-template-columns: repeat(2, 1fr); }
+  .kiwii-qr-actions-grid { grid-template-columns: 1fr; }
+  .kiwii-cat-form-grid { grid-template-columns: 1fr; }
+  .kiwii-hide-xs { display: none !important; }
+  .kiwii-mobile-full { width: 100% !important; flex: 1 1 100% !important; }
+}

@@ -63,6 +63,50 @@ test.describe("Cobertura de Telas — Landing, Auth, Perfil, Organizações, Mem
     expect(themeReloaded).toBe(themeAfter);
   });
 
+  test("UI Mobile (375px): Topbar/menus não colidem com logo na Landing, Check-in sem sobreposição e HostSetup sem texto 'TMA'", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await loginViaAuthScreen(page, adminUser);
+
+    // Verifica que não há overflow horizontal nem colisão entre topbar e o logo Kiwii
+    const overflowLanding = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflowLanding).toBe(false);
+
+    const orgBtn = page.getByRole("button", { name: new RegExp(`^${orgA.name}`, "i") });
+    const profileBtn = page.getByRole("button", { name: /Admin Telas/i });
+    const logo = page.locator("h1", { hasText: /Kiwii/i });
+
+    const orgBox = await orgBtn.boundingBox();
+    const profileBox = await profileBtn.boundingBox();
+    const logoBox = await logo.boundingBox();
+    expect(orgBox && profileBox && logoBox).toBeTruthy();
+    expect(orgBox.y + orgBox.height).toBeLessThanOrEqual(logoBox.y);
+    expect(profileBox.y + profileBox.height).toBeLessThanOrEqual(logoBox.y);
+
+    // Abrir menu de organização e depois menu de perfil fecha o anterior sem colisão
+    await orgBtn.click();
+    await expect(page.getByText("Suas Instituições")).toBeVisible();
+    await profileBtn.click();
+    await expect(page.getByText("Meu Perfil & Conta")).toBeVisible();
+    await expect(page.getByText("Suas Instituições")).not.toBeVisible();
+    await page.keyboard.press("Escape").catch(() => {});
+
+    // HostSetupScreen em mobile: sem badge "TMA Dinâmico" e sem overflow horizontal
+    await page.getByText("Abrir Nova Sala").click();
+    await expect(page.getByText("Categorias de Atendimento")).toBeVisible({ timeout: 8_000 });
+    await expect(page.getByText(/TMA/i)).toHaveCount(0);
+    const overflowSetup = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflowSetup).toBe(false);
+
+    // Volta e verifica ClientCheckinScreen em mobile
+    await page.getByRole("button", { name: /Voltar/i }).click();
+    await page.getByText("Entrar em uma Fila").click();
+    await expect(page.getByPlaceholder("ABC123")).toBeVisible();
+    const overflowCheckin = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(overflowCheckin).toBe(false);
+  });
+
   test("AuthScreen: Alternância de abas Entrar/Criar Conta, validação visual e botão Voltar", async ({
     page,
   }) => {

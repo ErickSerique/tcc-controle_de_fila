@@ -312,9 +312,9 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
   return (
     <div
       style={{
-        minHeight: "100vh",
+        minHeight: "100dvh",
         background: "var(--bg)",
-        padding: "24px",
+        padding: "16px 16px 84px",
         maxWidth: "640px",
         margin: "0 auto",
       }}
@@ -479,6 +479,8 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "8px",
               marginBottom: "12px",
             }}
           >
@@ -493,7 +495,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
             >
               Categorias de Atendimento
             </label>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
               {savedTemplateMsg && (
                 <span
                   style={{
@@ -540,23 +542,11 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                   <span style={{ fontSize: "12px", color: "var(--text-muted)", minWidth: "42px" }}>
                     {p.label}
                   </span>
-                  <span style={{ flex: 1, fontWeight: 600, fontSize: "14px" }}>{cat.name}</span>
-                  <span
-                    className="tag"
-                    style={{
-                      fontSize: "11px",
-                      color: "var(--primary)",
-                      background: "var(--primary-muted)",
-                      borderColor: "var(--primary-muted)",
-                      fontWeight: 600,
-                    }}
-                  >
-                    ⚡ TMA Dinâmico
-                  </span>
+                  <span style={{ flex: 1, minWidth: "120px", fontWeight: 600, fontSize: "14px" }}>{cat.name}</span>
                   <button
                     className="btn"
                     onClick={() => removeCategory(i)}
-                    style={{ padding: "6px", color: "var(--danger)", background: "transparent", border: "none" }}
+                    style={{ padding: "8px", color: "var(--danger)", background: "transparent", border: "none", flexShrink: 0 }}
                     aria-label="Remover categoria"
                   >
                     <X size={16} />
@@ -568,11 +558,8 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
 
           <div className="card" style={{ padding: "16px" }}>
             <div
+              className="kiwii-cat-form-grid"
               style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 130px",
-                gap: "10px",
-                alignItems: "end",
                 marginBottom: "10px",
               }}
             >
@@ -612,7 +599,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
               </div>
             </div>
             <p style={{ fontSize: "11px", color: "var(--text-muted)", margin: "4px 0 12px" }}>
-              ⏱️ <strong>TMA 100% Automático:</strong> o tempo médio de atendimento é dinâmico e calculado pelo sistema com base na velocidade real dos atendimentos do dia.
+              ⏱️ <strong>Tempo de espera automático:</strong> a previsão exibida ao cliente se ajusta automaticamente conforme o ritmo real dos atendimentos.
             </p>
             <button
               className="btn"
@@ -684,13 +671,14 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
               </div>
             ))}
           </div>
-          <div style={{ display: "flex", gap: "8px" }}>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <input
               className="input"
               placeholder="ex: Balcão 2, Guichê Preferencial..."
               value={newCounterName}
               onChange={(e) => setNewCounterName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && addCounter()}
+              style={{ flex: "1 1 200px" }}
             />
             <button
               className="btn"
@@ -1084,13 +1072,13 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
           </label>
         )}
 
-        <div style={{ display: "flex", gap: "10px" }}>
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
           {["admin", "owner"].includes(activeOrg?.role) && (
             <button
               className="btn btn-secondary"
               onClick={handleSaveOnlyPermanent}
               disabled={loading}
-              style={{ flex: 1, padding: "16px", fontSize: "14px", fontWeight: 600 }}
+              style={{ flex: "1 1 200px", padding: "14px 16px", fontSize: "14px", fontWeight: 600 }}
             >
               <Save size={16} /> Salvar Modelo Permanente
             </button>
@@ -1099,7 +1087,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
             className="btn btn-primary"
             onClick={createRoom}
             disabled={loading}
-            style={{ flex: 2, padding: "16px", fontSize: "15px", fontWeight: 700 }}
+            style={{ flex: "2 1 220px", padding: "14px 16px", fontSize: "15px", fontWeight: 700 }}
           >
             {loading ? (
               <>

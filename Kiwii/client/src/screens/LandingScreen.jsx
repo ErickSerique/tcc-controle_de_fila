@@ -93,6 +93,17 @@ const LandingScreen = ({ onNavigate }) => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [userMenuOpen]);
 
+  useEffect(() => {
+    if (!showOrgMenu) return;
+    const handleClickOutside = (e) => {
+      if (!e.target.closest("#org-selector-menu-container")) {
+        setShowOrgMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [showOrgMenu]);
+
   // ── Ticket ativo do cliente (acompanhamento e recall no menu principal) (M1/M8) ──
   const [activeTicketData, setActiveTicketData] = useState(() => {
     try {
@@ -334,177 +345,71 @@ const LandingScreen = ({ onNavigate }) => {
   return (
     <div
       style={{
-        minHeight: "100vh",
+        minHeight: "100dvh",
         background: "var(--bg)",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        justifyContent: "center",
-        padding: "24px",
+        padding: "16px 16px 84px",
         position: "relative",
       }}
     >
-      {/* ── Banner de Senha Ativa com Suporte a Recall (M1/M8) ── */}
-      {activeTicketData?.ticket && (
-        <div
-          className="animate-slide"
-          style={{
-            position: "fixed",
-            top: "20px",
-            zIndex: 100,
-            maxWidth: "480px",
-            width: "calc(100% - 40px)",
-            background:
-              activeTicketData.ticket.status === "called"
-                ? "var(--primary-glow, rgba(45,212,168,0.15))"
-                : "var(--surface)",
-            border: `1.5px solid ${
-              activeTicketData.ticket.status === "called"
-                ? "var(--primary)"
-                : "var(--border)"
-            }`,
-            borderRadius: "12px",
-            padding: "14px 18px",
-            boxShadow: "var(--shadow-lg)",
-            backdropFilter: "blur(8px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: 1, minWidth: 0 }}>
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: "50%",
-                background:
-                  activeTicketData.ticket.status === "called"
-                    ? "var(--primary)"
-                    : "var(--primary-muted)",
-                color: activeTicketData.ticket.status === "called" ? "#fff" : "var(--primary)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              {activeTicketData.ticket.isRecall ? (
-                <RotateCcw size={18} />
-              ) : activeTicketData.ticket.status === "called" ? (
-                <Bell size={18} />
-              ) : (
-                <Ticket size={18} />
-              )}
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div
-                style={{
-                  fontWeight: 700,
-                  fontSize: "13px",
-                  color:
-                    activeTicketData.ticket.status === "called"
-                      ? "var(--primary)"
-                      : "var(--text)",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                }}
-              >
-                <span>Senha #{activeTicketData.ticket.code || activeTicketData.ticket.ticketNumber || "001"}</span>
-                {activeTicketData.ticket.isRecall && (
-                  <span
-                    className="tag"
-                    style={{
-                      background: "var(--primary)",
-                      color: "#fff",
-                      fontSize: "10px",
-                      padding: "2px 6px",
-                      borderRadius: "4px",
-                    }}
-                  >
-                    Chamado de Volta
-                  </span>
-                )}
-              </div>
-              <div
-                style={{
-                  fontSize: "12px",
-                  color: "var(--text-secondary)",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {activeTicketData.ticket.status === "called"
-                  ? "Dirija-se ao atendimento agora!"
-                  : activeTicketData.ticket.status === "served"
-                  ? "Atendimento finalizado"
-                  : `Aguardando · Posição: ${activeTicketData.ticket.position ?? "-"}`}
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <button
-              onClick={() => onNavigate("live-ticket", activeTicketData)}
-              className="btn btn-primary"
-              style={{ fontSize: "12px", padding: "6px 12px" }}
-            >
-              Acompanhar
-            </button>
-            <button
-              onClick={dismissActiveTicket}
-              className="btn"
-              style={{
-                background: "transparent",
-                border: "none",
-                padding: "6px",
-                color: "var(--text-dim)",
-                cursor: "pointer",
-              }}
-              title="Dispensar aviso"
-            >
-              <X size={15} />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── Topbar (Instituição Ativa & Conta) ── */}
+      {/* ── Topbar em fluxo normal (evita colisão com logo e menus no mobile) ── */}
       <div
+        className="kiwii-topbar"
         style={{
-          position: "absolute",
-          top: "24px",
-          left: "24px",
-          right: "24px",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
+          maxWidth: "960px",
+          margin: "0 auto 20px",
+          order: -1,
         }}
       >
         {/* Seletor de Instituição */}
         {user && activeOrg ? (
-          <div style={{ position: "relative" }}>
+          <div
+            id="org-selector-menu-container"
+            style={{ position: "relative", flex: "1 1 0", minWidth: 0, display: "flex", justifyContent: "flex-start" }}
+          >
             <button
-              onClick={() => setShowOrgMenu(!showOrgMenu)}
+              onClick={() => {
+                setShowOrgMenu((prev) => {
+                  const next = !prev;
+                  if (next) setUserMenuOpen(false);
+                  return next;
+                });
+              }}
               className="btn btn-secondary"
-              style={{ padding: "8px 14px", gap: "8px", fontSize: "13px", fontWeight: 600 }}
+              style={{
+                padding: "8px 10px",
+                gap: "6px",
+                fontSize: "13px",
+                fontWeight: 600,
+                maxWidth: "100%",
+                minWidth: 0,
+              }}
             >
-              <Building2 size={16} color="var(--primary)" />
-              <span>{activeOrg.name}</span>
+              <Building2 size={16} color="var(--primary)" style={{ flexShrink: 0 }} />
               <span
-                className="tag"
+                style={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  minWidth: 0,
+                }}
+              >
+                {activeOrg.name}
+              </span>
+              <span
+                className="tag kiwii-hide-xs"
                 style={{
                   fontSize: "11px",
                   background: "var(--primary-muted)",
                   color: "var(--primary)",
+                  flexShrink: 0,
                 }}
               >
                 {ROLE_LABELS[activeOrg.role] || activeOrg.role}
               </span>
-              <ChevronDown size={14} />
+              <ChevronDown size={14} style={{ flexShrink: 0 }} />
             </button>
 
             {showOrgMenu && (
@@ -512,12 +417,11 @@ const LandingScreen = ({ onNavigate }) => {
                 className="card animate-fade"
                 style={{
                   position: "absolute",
-                  top: "100%",
+                  top: "calc(100% + 8px)",
                   left: 0,
-                  marginTop: "6px",
-                  width: "260px",
+                  width: "min(270px, calc(100vw - 32px))",
                   padding: "8px",
-                  zIndex: 50,
+                  zIndex: 200,
                   boxShadow: "var(--shadow-lg)",
                 }}
               >
@@ -540,10 +444,13 @@ const LandingScreen = ({ onNavigate }) => {
                       border: "none",
                       fontSize: "13px",
                       textAlign: "left",
+                      gap: "8px",
                     }}
                   >
-                    <span style={{ fontWeight: o.id === activeOrg.id ? 700 : 400 }}>{o.name}</span>
-                    <span className="tag" style={{ fontSize: "10px" }}>{ROLE_LABELS[o.role] || o.role}</span>
+                    <span style={{ fontWeight: o.id === activeOrg.id ? 700 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {o.name}
+                    </span>
+                    <span className="tag" style={{ fontSize: "10px", flexShrink: 0 }}>{ROLE_LABELS[o.role] || o.role}</span>
                   </button>
                 ))}
                 <div style={{ borderTop: "1px solid var(--border)", marginTop: "6px", paddingTop: "6px" }}>
@@ -553,9 +460,9 @@ const LandingScreen = ({ onNavigate }) => {
                       setShowCreateModal(true);
                     }}
                     className="btn"
-                    style={{ width: "100%", justifyContent: "flex-start", padding: "8px 10px", border: "none", fontSize: "13px", gap: "6px", color: "var(--primary)" }}
+                    style={{ width: "100%", justifyContent: "flex-start", padding: "8px 10px", border: "none", fontSize: "13px", gap: "8px", color: "var(--primary)" }}
                   >
-                    <Plus size={14} /> Nova Instituição
+                    <Plus size={14} style={{ flexShrink: 0 }} /> Nova Instituição
                   </button>
                   {["owner", "admin"].includes(activeOrg.role) && (
                     <button
@@ -565,9 +472,9 @@ const LandingScreen = ({ onNavigate }) => {
                         setShowSettingsModal(true);
                       }}
                       className="btn"
-                      style={{ width: "100%", justifyContent: "flex-start", padding: "8px 10px", border: "none", fontSize: "13px", gap: "6px" }}
+                      style={{ width: "100%", justifyContent: "flex-start", padding: "8px 10px", border: "none", fontSize: "13px", gap: "8px" }}
                     >
-                      <Settings size={14} /> Configurações
+                      <Settings size={14} style={{ flexShrink: 0 }} /> Configurações
                     </button>
                   )}
                 </div>
@@ -580,20 +487,27 @@ const LandingScreen = ({ onNavigate }) => {
 
         {/* Perfil & Menu do Usuário */}
         {user ? (
-          <div id="user-profile-menu-container" style={{ position: "relative" }}>
+          <div id="user-profile-menu-container" style={{ position: "relative", flexShrink: 0, marginLeft: "auto" }}>
             <button
-              onClick={() => setUserMenuOpen((prev) => !prev)}
+              onClick={() => {
+                setUserMenuOpen((prev) => {
+                  const next = !prev;
+                  if (next) setShowOrgMenu(false);
+                  return next;
+                });
+              }}
               className="btn btn-secondary"
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: "8px",
-                padding: "6px 12px 6px 8px",
+                gap: "6px",
+                padding: "6px 10px 6px 6px",
                 borderRadius: "30px",
                 border: "1px solid var(--border)",
                 background: userMenuOpen ? "var(--surface-hover)" : "var(--surface)",
                 cursor: "pointer",
                 transition: "all 0.15s ease",
+                maxWidth: "100%",
               }}
               title="Menu de perfil e configurações"
             >
@@ -609,11 +523,22 @@ const LandingScreen = ({ onNavigate }) => {
                   justifyContent: "center",
                   fontSize: "12px",
                   fontWeight: 800,
+                  flexShrink: 0,
                 }}
               >
                 {(user.profile?.name || user.email || "U").trim()[0].toUpperCase()}
               </div>
-              <span style={{ fontSize: "13px", fontWeight: 600, color: "var(--text)" }}>
+              <span
+                style={{
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  color: "var(--text)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  maxWidth: "clamp(72px, 24vw, 150px)",
+                }}
+              >
                 {user.profile?.name ?? user.email.split("@")[0]}
               </span>
               <ChevronDown
@@ -622,6 +547,7 @@ const LandingScreen = ({ onNavigate }) => {
                   color: "var(--text-muted)",
                   transform: userMenuOpen ? "rotate(180deg)" : "rotate(0deg)",
                   transition: "transform 0.2s ease",
+                  flexShrink: 0,
                 }}
               />
             </button>
@@ -633,9 +559,9 @@ const LandingScreen = ({ onNavigate }) => {
                   position: "absolute",
                   right: 0,
                   top: "calc(100% + 8px)",
-                  width: "240px",
+                  width: "min(250px, calc(100vw - 32px))",
                   padding: "8px",
-                  zIndex: 100,
+                  zIndex: 200,
                   boxShadow: "var(--shadow-lg)",
                   border: "1px solid var(--border)",
                   background: "var(--surface)",
@@ -740,15 +666,155 @@ const LandingScreen = ({ onNavigate }) => {
           <button
             onClick={() => onNavigate("auth")}
             className="btn btn-primary"
-            style={{ padding: "8px 16px", fontSize: "13px" }}
+            style={{ padding: "8px 16px", fontSize: "13px", marginLeft: "auto" }}
           >
             Entrar / Cadastrar
           </button>
         )}
       </div>
 
+      {/* ── Banner de Senha Ativa em fluxo (sem cobrir a topbar no mobile) ── */}
+      {activeTicketData?.ticket && (
+        <div
+          className="animate-slide"
+          style={{
+            maxWidth: "560px",
+            width: "100%",
+            margin: "0 auto 16px",
+            background:
+              activeTicketData.ticket.status === "called"
+                ? "var(--primary-glow, rgba(45,212,168,0.15))"
+                : "var(--surface)",
+            border: `1.5px solid ${
+              activeTicketData.ticket.status === "called"
+                ? "var(--primary)"
+                : "var(--border)"
+            }`,
+            borderRadius: "12px",
+            padding: "12px 16px",
+            boxShadow: "var(--shadow-md)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "10px",
+            position: "relative",
+            zIndex: 10,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: 1, minWidth: "180px" }}>
+            <div
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: "50%",
+                background:
+                  activeTicketData.ticket.status === "called"
+                    ? "var(--primary)"
+                    : "var(--primary-muted)",
+                color: activeTicketData.ticket.status === "called" ? "#fff" : "var(--primary)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              {activeTicketData.ticket.isRecall ? (
+                <RotateCcw size={18} />
+              ) : activeTicketData.ticket.status === "called" ? (
+                <Bell size={18} />
+              ) : (
+                <Ticket size={18} />
+              )}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                style={{
+                  fontWeight: 700,
+                  fontSize: "13px",
+                  color:
+                    activeTicketData.ticket.status === "called"
+                      ? "var(--primary)"
+                      : "var(--text)",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <span>Senha #{activeTicketData.ticket.code || activeTicketData.ticket.ticketNumber || "001"}</span>
+                {activeTicketData.ticket.isRecall && (
+                  <span
+                    className="tag"
+                    style={{
+                      background: "var(--primary)",
+                      color: "#fff",
+                      fontSize: "10px",
+                      padding: "2px 6px",
+                      borderRadius: "4px",
+                    }}
+                  >
+                    Chamado de Volta
+                  </span>
+                )}
+              </div>
+              <div
+                style={{
+                  fontSize: "12px",
+                  color: "var(--text-secondary)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {activeTicketData.ticket.status === "called"
+                  ? "Dirija-se ao atendimento agora!"
+                  : activeTicketData.ticket.status === "served"
+                  ? "Atendimento finalizado"
+                  : `Aguardando · Posição: ${activeTicketData.ticket.position ?? "-"}`}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <button
+              onClick={() => onNavigate("live-ticket", activeTicketData)}
+              className="btn btn-primary btn-sm"
+              style={{ fontSize: "12px" }}
+            >
+              Acompanhar
+            </button>
+            <button
+              onClick={dismissActiveTicket}
+              className="btn"
+              style={{
+                background: "transparent",
+                border: "none",
+                padding: "8px",
+                color: "var(--text-dim)",
+                cursor: "pointer",
+              }}
+              title="Dispensar aviso"
+              aria-label="Dispensar aviso"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ── Conteúdo Principal ── */}
-      <div className="animate-fade" style={{ width: "100%", maxWidth: "560px", textAlign: "center" }}>
+      <div
+        className="animate-fade"
+        style={{
+          width: "100%",
+          maxWidth: "560px",
+          textAlign: "center",
+          margin: "auto 0",
+          position: "relative",
+          zIndex: 1,
+        }}
+      >
         <h1
           style={{
             fontSize: "36px",
@@ -1088,13 +1154,15 @@ const LandingScreen = ({ onNavigate }) => {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: "12px",
                     padding: "12px 14px",
                     background: "var(--surface)",
                     border: "1px solid var(--border)",
                     borderRadius: "8px",
                   }}
                 >
-                  <div>
+                  <div style={{ minWidth: "160px", flex: 1 }}>
                     <div style={{ fontWeight: 600, fontSize: "14px", color: "var(--text)" }}>
                       {sr.name}
                     </div>
@@ -1102,7 +1170,7 @@ const LandingScreen = ({ onNavigate }) => {
                       {sr.desk_count || 1} guichê(s) · {sr.categories?.length || 0} categoria(s)
                     </div>
                   </div>
-                  <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                     {["admin", "owner"].includes(activeOrg.role) && (
                       <button
                         onClick={() => onNavigate("host-setup", { editSavedRoom: sr })}
@@ -1142,6 +1210,8 @@ const LandingScreen = ({ onNavigate }) => {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: "12px",
                     padding: "12px 14px",
                     background: "var(--surface)",
                     border: "1px solid var(--border)",

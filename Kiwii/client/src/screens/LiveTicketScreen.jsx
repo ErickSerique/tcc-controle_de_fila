@@ -462,9 +462,9 @@ const LiveTicketScreen = ({ ticket: initialTicket, room, onBack }) => {
   return (
     <div
       style={{
-        minHeight: "100vh",
+        minHeight: "100dvh",
         background: "var(--bg)",
-        padding: "24px",
+        padding: "16px 16px 84px",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -476,7 +476,7 @@ const LiveTicketScreen = ({ ticket: initialTicket, room, onBack }) => {
         style={{
           maxWidth: "420px",
           width: "100%",
-          padding: "36px 28px",
+          padding: "28px 20px",
           textAlign: "center",
         }}
       >
@@ -543,7 +543,7 @@ const LiveTicketScreen = ({ ticket: initialTicket, room, onBack }) => {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "1fr 1fr 1fr",
+            gridTemplateColumns: "repeat(auto-fit, minmax(95px, 1fr))",
             gap: "10px",
             marginBottom: "28px",
           }}

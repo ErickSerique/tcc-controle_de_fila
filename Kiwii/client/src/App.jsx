@@ -44,13 +44,13 @@ const GlobalThemeToggle = () => {
       onClick={toggleTheme}
       style={{
         position: "fixed",
-        bottom: "24px",
-        right: "24px",
+        bottom: "16px",
+        right: "16px",
         background: "var(--surface)",
         border: "1px solid var(--border)",
         borderRadius: "50%",
-        width: "44px",
-        height: "44px",
+        width: "42px",
+        height: "42px",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",

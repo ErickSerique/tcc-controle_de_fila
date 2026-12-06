@@ -140,37 +140,44 @@ const ClientCheckinScreen = ({ initialCode, onJoined, onBack }) => {
   return (
     <div
       style={{
-        minHeight: "100vh",
+        minHeight: "100dvh",
         background: "var(--bg)",
-        padding: "24px",
+        padding: "16px 16px 84px",
         maxWidth: "480px",
         margin: "0 auto",
         display: "flex",
         flexDirection: "column",
-        justifyContent: "center",
       }}
     >
-      <div className="animate-fade">
+      {/* Topbar em fluxo normal para não sobrepor logo no mobile */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: "16px",
+        }}
+      >
+        <button
+          className="btn"
+          onClick={onBack}
+          style={{
+            padding: "8px 14px",
+            fontSize: "13px",
+          }}
+        >
+          <ArrowLeft size={14} /> Voltar
+        </button>
+        <div className="display" style={{ fontSize: "20px", fontWeight: 800 }}>
+          Kiwi<span style={{ color: "var(--accent)" }}>i</span>
+        </div>
+        <div style={{ width: "76px" }} />
+      </div>
+
+      <div className="animate-fade" style={{ margin: "auto 0", width: "100%" }}>
         {/* Header */}
-        <div style={{ textAlign: "center", marginBottom: "36px", position: "relative" }}>
-          <button
-            className="btn"
-            onClick={onBack}
-            style={{
-              position: "absolute",
-              left: 0,
-              top: "50%",
-              transform: "translateY(-50%)",
-              padding: "7px 14px",
-              fontSize: "13px",
-            }}
-          >
-            <ArrowLeft size={14} /> Voltar
-          </button>
-          <div className="display" style={{ fontSize: "24px", fontWeight: 800, marginBottom: "6px" }}>
-            Kiwi<span style={{ color: "var(--accent)" }}>i</span>
-          </div>
-          <p style={{ color: "var(--text-muted)", fontSize: "13px" }}>
+        <div style={{ textAlign: "center", marginBottom: "28px" }}>
+          <p style={{ color: "var(--text-muted)", fontSize: "14px" }}>
             {step === 1
               ? "Escaneie o QR ou digite o código da sala"
               : "Quase lá — preencha seus dados"}

@@ -25,7 +25,8 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 
-# Cache
+# Cache e regras locais de agentes
+.agents/
 .vite/
 coverage/
 playwright-report/

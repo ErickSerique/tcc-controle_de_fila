@@ -266,9 +266,9 @@ const HostDashboardScreen = ({ onBack }) => {
   return (
     <div
       style={{
-        minHeight: "100vh",
+        minHeight: "100dvh",
         background: "var(--bg)",
-        padding: "32px 24px",
+        padding: "20px 16px 84px",
         maxWidth: "1020px",
         margin: "0 auto",
       }}
@@ -285,7 +285,7 @@ const HostDashboardScreen = ({ onBack }) => {
             gap: "16px",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
             <button
               onClick={onBack}
               className="btn btn-secondary"
@@ -294,7 +294,7 @@ const HostDashboardScreen = ({ onBack }) => {
               <ArrowLeft size={16} /> Voltar
             </button>
             <div>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <h1 style={{ fontSize: "24px", fontWeight: 800, margin: 0 }}>
                   Dashboard & Histórico de Atendimentos
                 </h1>
@@ -636,8 +636,8 @@ const HostDashboardScreen = ({ onBack }) => {
                     </div>
                   </div>
 
-                  <div style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
                       <span className="tag" style={{ background: "var(--primary-muted)", color: "var(--primary)" }}>
                         {session.total_served || session.totalServed || 0} atendidos
                       </span>
@@ -649,7 +649,7 @@ const HostDashboardScreen = ({ onBack }) => {
                       </span>
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                       <button
                         onClick={() => handleOpenDetails(session)}
                         className="btn btn-secondary"
@@ -742,10 +742,8 @@ const HostDashboardScreen = ({ onBack }) => {
 
               {/* Métricas do Modal */}
               <div
+                className="kiwii-stats-3"
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(3, 1fr)",
-                  gap: "10px",
                   marginBottom: "24px",
                 }}
               >

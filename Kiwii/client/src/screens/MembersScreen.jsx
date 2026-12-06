@@ -150,25 +150,27 @@ const MembersScreen = ({ onBack }) => {
   return (
     <div
       style={{
-        minHeight: "100vh",
+        minHeight: "100dvh",
         background: "var(--bg)",
-        padding: "24px",
+        padding: "20px 16px 84px",
         maxWidth: "680px",
         margin: "0 auto",
       }}
     >
       <div className="animate-fade">
         {/* Header */}
-        <div style={{ paddingTop: "16px", marginBottom: "28px" }}>
+        <div style={{ paddingTop: "8px", marginBottom: "24px" }}>
           <div
             style={{
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "10px",
               marginBottom: "8px",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
               <span className="display" style={{ fontSize: "18px", fontWeight: 800 }}>
                 Kiwi<span style={{ color: "var(--primary)" }}>i</span>
               </span>
@@ -257,12 +259,12 @@ const MembersScreen = ({ onBack }) => {
                 <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginBottom: "8px" }}>
                   Link gerado! Compartilhe com quem vai ingressar na equipe:
                 </div>
-                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                   <input
                     className="input mono"
                     readOnly
                     value={tempLink}
-                    style={{ fontSize: "12px", background: "var(--bg)", color: "var(--text)" }}
+                    style={{ flex: "1 1 200px", fontSize: "12px", background: "var(--bg)", color: "var(--text)" }}
                   />
                   <button
                     type="button"
@@ -416,10 +418,12 @@ const MembersScreen = ({ onBack }) => {
                     key={m.user_id}
                     className="card"
                     style={{
-                      padding: "14px 18px",
+                      padding: "14px 16px",
                       display: "flex",
                       alignItems: "center",
-                      gap: "14px",
+                      justifyContent: "space-between",
+                      flexWrap: "wrap",
+                      gap: "12px",
                     }}
                   >
                     <div
