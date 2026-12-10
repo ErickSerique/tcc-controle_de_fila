@@ -8,7 +8,14 @@
 import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { fetchHistory, fetchSessionReport } from "../lib/api";
-import { exportToCSV, exportToExcel, exportToPDF, exportToJSON } from "../lib/export";
+import {
+  exportToCSV,
+  exportToExcel,
+  exportToPDF,
+  exportToJSON,
+  exportFilteredToExcel,
+  exportFilteredToPDF,
+} from "../lib/export";
 import {
   ArrowLeft,
   BarChart3,
@@ -43,6 +50,66 @@ const ACTION_LABELS = {
   "counter.claimed": "Reivindicou guichê",
 };
 
+const STAFF_LOG_ACTIONS = new Set([
+  "ticket.served",
+  "ticket.removed",
+  "ticket.recalled_counter",
+  "ticket.recalled_queue",
+  "room.opened",
+  "room.closed",
+  "room.locked",
+  "room.unlocked",
+]);
+
+const GENERIC_OPERATOR_NAMES = new Set(["", "operador", "sistema", "desconhecido"]);
+
+const getSessionOperators = (session) => {
+  const names = new Set();
+  const primary =
+    session?.closedBy ||
+    session?.closed_by ||
+    session?.generated_by_name ||
+    session?.operator ||
+    session?.closed_by_name;
+  if (primary && !GENERIC_OPERATOR_NAMES.has(String(primary).trim().toLowerCase())) {
+    names.add(String(primary).trim());
+  }
+
+  let logs = session?.logs || session?.logs_data;
+  if (typeof logs === "string") {
+    try {
+      logs = JSON.parse(logs);
+    } catch {
+      logs = [];
+    }
+  }
+  if (Array.isArray(logs)) {
+    logs.forEach((log) => {
+      if (!STAFF_LOG_ACTIONS.has(log?.action)) return;
+      const actorName =
+        typeof log.actor === "object"
+          ? log.actor?.name
+          : log.actorName || log.actor;
+      const role = typeof log.actor === "object" ? log.actor?.role : null;
+      if (role === "client") return;
+      const clean = String(actorName || "").trim();
+      if (clean && !GENERIC_OPERATOR_NAMES.has(clean.toLowerCase())) {
+        names.add(clean);
+      }
+    });
+  }
+
+  return Array.from(names);
+};
+
+const getSessionAbandonedCount = (s) =>
+  parseInt(
+    s.total_abandoned ??
+      s.totalAbandoned ??
+      ((s.totalRemovedByHost || 0) + (s.totalLeftVoluntarily || 0) + (s.totalAbandonedInQueue || 0)),
+    10
+  ) || 0;
+
 const HostDashboardScreen = ({ onBack }) => {
   const { activeOrg } = useAuth();
   const [history, setHistory] = useState([]);
@@ -50,6 +117,7 @@ const HostDashboardScreen = ({ onBack }) => {
   const [error, setError] = useState("");
   const [selectedSession, setSelectedSession] = useState(null);
   const [loadingSession, setLoadingSession] = useState(false);
+  const [exportingAll, setExportingAll] = useState(false);
 
   // Filtros avançados (Prioridade 9)
   const [searchTerm, setSearchTerm] = useState("");
@@ -174,10 +242,9 @@ const HostDashboardScreen = ({ onBack }) => {
   const availableOperators = useMemo(() => {
     const ops = new Set();
     history.forEach((h) => {
-      const name = h.generated_by_name || h.operator || h.closed_by_name;
-      if (name) ops.add(name);
+      getSessionOperators(h).forEach((name) => ops.add(name));
     });
-    return Array.from(ops);
+    return Array.from(ops).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [history]);
 
   // Filtro consolidado de sessões
@@ -193,13 +260,15 @@ const HostDashboardScreen = ({ onBack }) => {
 
       // Filtro de Atendente
       if (selectedOperator !== "all") {
-        const opName = h.generated_by_name || h.operator || h.closed_by_name || "";
-        if (opName !== selectedOperator) return false;
+        const sessionOps = getSessionOperators(h);
+        if (!sessionOps.includes(selectedOperator)) return false;
       }
 
       // Filtro de Volume Mínimo
-      const servedCount = parseInt(h.total_served || h.totalServed || 0, 10);
-      if (minVolume && servedCount < parseInt(minVolume, 10)) return false;
+      const servedCount = parseInt(h.total_served ?? h.totalServed ?? 0, 10);
+      if (minVolume !== "" && servedCount < Math.max(0, parseInt(minVolume, 10) || 0)) {
+        return false;
+      }
 
       // Filtro de Data
       const sessionDateStr = h.started_at || h.created_at || h.date || h.closed_at;
@@ -226,13 +295,61 @@ const HostDashboardScreen = ({ onBack }) => {
     });
   }, [history, searchTerm, selectedOperator, minVolume, dateFilterPreset, startDate, endDate]);
 
+  const buildFilterSummary = () => {
+    const presetLabels = {
+      all: "Todo o período",
+      today: "Hoje",
+      "7d": "Últimos 7 dias",
+      "30d": "Últimos 30 dias",
+      custom: `De ${startDate || "..."} até ${endDate || "..."}`,
+    };
+    const parts = [`Período: ${presetLabels[dateFilterPreset] || "Todo o período"}`];
+    if (selectedOperator !== "all") parts.push(`Atendente: ${selectedOperator}`);
+    if (minVolume !== "") parts.push(`Volume mínimo: ${minVolume}`);
+    if (searchTerm.trim()) parts.push(`Busca: "${searchTerm.trim()}"`);
+    return parts.join(" · ");
+  };
+
+  const handleExportAllFiltered = async (format) => {
+    if (filteredHistory.length === 0) return;
+    setExportingAll(true);
+    try {
+      const hydratedSessions = await Promise.all(
+        filteredHistory.map(async (s) => {
+          if (s.tickets || s.tickets_data) return s;
+          try {
+            const data = await fetchSessionReport(activeOrg.id, s.id);
+            return data.report || s;
+          } catch {
+            return s;
+          }
+        })
+      );
+
+      const meta = {
+        orgName: activeOrg?.name || "Kiwii",
+        filterSummary: buildFilterSummary(),
+      };
+
+      if (format === "excel") {
+        exportFilteredToExcel(hydratedSessions, meta);
+      } else {
+        exportFilteredToPDF(hydratedSessions, meta);
+      }
+    } catch (err) {
+      alert(`Erro ao exportar relatório consolidado: ${err.message}`);
+    } finally {
+      setExportingAll(false);
+    }
+  };
+
   // KPIs consolidados sobre o histórico filtrado
   const totalServed = filteredHistory.reduce(
-    (acc, h) => acc + parseInt(h.total_served || h.totalServed || 0, 10),
+    (acc, h) => acc + parseInt(h.total_served ?? h.totalServed ?? 0, 10),
     0
   );
   const totalAbandoned = filteredHistory.reduce(
-    (acc, h) => acc + parseInt(h.total_abandoned || h.totalAbandoned || 0, 10),
+    (acc, h) => acc + getSessionAbandonedCount(h),
     0
   );
   const avgWait =
@@ -503,9 +620,20 @@ const HostDashboardScreen = ({ onBack }) => {
               <input
                 className="input"
                 type="number"
+                min={0}
                 placeholder="Ex: 5"
                 value={minVolume}
-                onChange={(e) => setMinVolume(e.target.value)}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === "") {
+                    setMinVolume("");
+                    return;
+                  }
+                  const num = parseInt(raw, 10);
+                  if (!Number.isNaN(num)) {
+                    setMinVolume(String(Math.max(0, num)));
+                  }
+                }}
                 style={{ fontSize: "13px" }}
               />
             </div>
@@ -557,10 +685,44 @@ const HostDashboardScreen = ({ onBack }) => {
         </div>
 
         {/* Lista de Sessões Anteriores */}
-        <div style={{ marginBottom: "20px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div
+          style={{
+            marginBottom: "20px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "12px",
+          }}
+        >
           <h2 style={{ fontSize: "18px", fontWeight: 700, margin: 0, color: "var(--text)" }}>
             Sessões Registradas ({filteredHistory.length})
           </h2>
+
+          {filteredHistory.length > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <button
+                onClick={() => handleExportAllFiltered("excel")}
+                disabled={exportingAll}
+                className="btn btn-secondary"
+                style={{ padding: "7px 12px", fontSize: "12px", gap: "6px", fontWeight: 600 }}
+                title="Exportar todas as sessões filtradas em Excel (.xls)"
+              >
+                <FileSpreadsheet size={14} color="var(--primary)" />
+                Exportar Filtro (Excel)
+              </button>
+              <button
+                onClick={() => handleExportAllFiltered("pdf")}
+                disabled={exportingAll}
+                className="btn btn-primary"
+                style={{ padding: "7px 12px", fontSize: "12px", gap: "6px", fontWeight: 700 }}
+                title="Gerar PDF consolidado de todas as sessões filtradas"
+              >
+                <Printer size={14} />
+                Exportar Filtro (PDF)
+              </button>
+            </div>
+          )}
         </div>
 
         {loading ? (
@@ -628,7 +790,10 @@ const HostDashboardScreen = ({ onBack }) => {
                         </span>
                       </div>
                       <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                        {dateStr} {session.generated_by_name ? `• Atendente: ${session.generated_by_name}` : ""}
+                        {dateStr}
+                        {getSessionOperators(session).length > 0
+                          ? ` • Atendente: ${getSessionOperators(session).join(", ")}`
+                          : ""}
                       </div>
                     </div>
                   </div>
@@ -636,10 +801,10 @@ const HostDashboardScreen = ({ onBack }) => {
                   <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
                       <span className="tag" style={{ background: "var(--primary-muted)", color: "var(--primary)" }}>
-                        {session.total_served || session.totalServed || 0} atendidos
+                        {session.total_served ?? session.totalServed ?? 0} atendidos
                       </span>
                       <span className="tag" style={{ background: "var(--danger-glow)", color: "var(--danger)" }}>
-                        {session.total_abandoned || session.totalAbandoned || 0} desistências
+                        {getSessionAbandonedCount(session)} desistências
                       </span>
                       <span className="tag">
                         ~{session.avg_wait_minutes || session.avgWaitMinutes || 0} min
@@ -753,7 +918,7 @@ const HostDashboardScreen = ({ onBack }) => {
                 <div className="card" style={{ padding: "12px 14px", textAlign: "center" }}>
                   <div style={{ fontSize: "11px", color: "var(--text-secondary)", textTransform: "uppercase" }}>Desistências</div>
                   <div className="mono" style={{ fontSize: "22px", fontWeight: 800, color: "var(--danger)" }}>
-                    {selectedSession.total_abandoned || selectedSession.totalAbandoned || 0}
+                    {getSessionAbandonedCount(selectedSession)}
                   </div>
                 </div>
                 <div className="card" style={{ padding: "12px 14px", textAlign: "center" }}>
