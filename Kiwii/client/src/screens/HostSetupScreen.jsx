@@ -341,53 +341,37 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
             </button>
           </div>
           <h1 style={{ fontSize: "1.5rem" }}>
-            {initialSavedRoom ? "Editar Configurações da Sala" : "Configurar Sala"}
+            {initialSavedRoom ? "Editar Sala" : "Configurar Sala"}
           </h1>
-          <p style={{ color: "var(--text-muted)", fontSize: "13px", marginTop: "4px" }}>
-            Defina guichês, categorias, prioridades e dados exigidos dos clientes
-          </p>
         </div>
 
-        {/* Quem está operando — vem da conta logada (Alta 4) */}
-        <div className="card" style={{ padding: "18px", marginBottom: "24px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-            <User size={15} color="var(--text-muted)" />
-            <p
-              className="mono"
-              style={{
-                fontSize: "11px",
-                color: "var(--text-muted)",
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-              }}
-            >
-              Responsável pela Sala
-            </p>
-          </div>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "12px",
-              flexWrap: "wrap",
-            }}
-          >
-            <div>
-              <div style={{ fontWeight: 700, fontSize: "14px" }}>{operatorName}</div>
-              <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-                {activeOrg?.name || "Nenhuma organização selecionada"}
-              </div>
-            </div>
-            {activeOrg && (
-              <span className="tag" style={{ fontSize: "11px" }}>
-                {ROLE_LABELS[activeOrg.role] || activeOrg.role}
+        {/* Quem está operando */}
+        <div
+          className="card"
+          style={{
+            padding: "12px 16px",
+            marginBottom: "20px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "12px",
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+            <User size={16} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <span style={{ fontWeight: 700, fontSize: "14px" }}>{operatorName}</span>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", marginLeft: "8px" }}>
+                · {activeOrg?.name || "Sem organização"}
               </span>
-            )}
+            </div>
           </div>
-          <p style={{ fontSize: "11px", color: "var(--text-dim)", marginTop: "10px" }}>
-            Suas ações ficam registradas nos logs de auditoria (visíveis para Administradores).
-          </p>
+          {activeOrg && (
+            <span className="tag" style={{ fontSize: "11px" }}>
+              {ROLE_LABELS[activeOrg.role] || activeOrg.role}
+            </span>
+          )}
         </div>
 
         {/* Nome da sala */}
@@ -418,58 +402,101 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
 
         {/* Regra de intercalação de prioridade (Alta 1) */}
         <div style={{ marginBottom: "24px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
-            <Shuffle size={15} color="var(--text-muted)" />
-            <label
-              className="mono"
-              style={{
-                fontSize: "11px",
-                color: "var(--text-muted)",
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-              }}
-            >
-              Regra de Prioridade Intercalada
-            </label>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "8px",
+              marginBottom: "10px",
+              flexWrap: "wrap",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <Shuffle size={15} color="var(--text-muted)" />
+              <label
+                className="mono"
+                style={{
+                  fontSize: "11px",
+                  color: "var(--text-muted)",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.08em",
+                }}
+              >
+                Prioridade Intercalada
+              </label>
+            </div>
+            <span className="mono" style={{ fontSize: "11px", color: "var(--text-dim)" }}>
+              Alta → Média → Baixa
+            </span>
           </div>
           <div
-            className="card"
-            style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "12px" }}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: "10px",
+            }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-              <span style={{ fontSize: "13px", color: "var(--text)" }}>Chamar</span>
+            <div
+              className="card"
+              style={{
+                padding: "14px 16px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+              }}
+            >
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 700, fontSize: "13px" }}>
+                  <PriorityDot color="var(--danger)" />
+                  <span>Altas seguidas</span>
+                </div>
+                <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>
+                  Antes de chamar Média
+                </div>
+              </div>
               <input
-                className="input"
+                className="input mono"
                 type="number"
                 min={0}
                 max={50}
                 value={highBatchSize}
                 onChange={(e) => setHighBatchSize(e.target.value)}
-                style={{ width: "72px", textAlign: "center" }}
+                style={{ width: "68px", textAlign: "center", padding: "8px" }}
               />
-              <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>
-                senhas de prioridade <strong style={{ color: "var(--danger)" }}>Alta</strong>,
-              </span>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-              <span style={{ fontSize: "13px", color: "var(--text)" }}>depois</span>
+
+            <div
+              className="card"
+              style={{
+                padding: "14px 16px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+              }}
+            >
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 700, fontSize: "13px" }}>
+                  <PriorityDot color="var(--warn)" />
+                  <span>Médias seguidas</span>
+                </div>
+                <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>
+                  Antes de chamar 1 Baixa
+                </div>
+              </div>
               <input
-                className="input"
+                className="input mono"
                 type="number"
                 min={0}
                 max={50}
                 value={medBatchSize}
                 onChange={(e) => setMedBatchSize(e.target.value)}
-                style={{ width: "72px", textAlign: "center" }}
+                style={{ width: "68px", textAlign: "center", padding: "8px" }}
               />
-              <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>
-                senhas de prioridade <strong style={{ color: "var(--warn)" }}>Média</strong>, antes de alternar com 1 de prioridade <strong style={{ color: "var(--success)" }}>Baixa</strong>.
-              </span>
             </div>
           </div>
-          <p style={{ fontSize: "11px", color: "var(--text-dim)", marginTop: "8px" }}>
-            Intercalação em cascata (Alta → Média → Baixa). Evita que senhas de menor prioridade fiquem bloqueadas indefinidamente.
-          </p>
         </div>
 
         {/* Categorias (Alta 1 & Média 2) */}
@@ -560,7 +587,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
             <div
               className="kiwii-cat-form-grid"
               style={{
-                marginBottom: "10px",
+                marginBottom: "12px",
               }}
             >
               <div>
@@ -568,7 +595,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                   className="mono"
                   style={{ fontSize: "11px", color: "var(--text-muted)", display: "block", marginBottom: "6px" }}
                 >
-                  Nome da Categoria
+                  Nome
                 </label>
                 <input
                   className="input"
@@ -598,9 +625,6 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                 </select>
               </div>
             </div>
-            <p style={{ fontSize: "11px", color: "var(--text-muted)", margin: "4px 0 12px" }}>
-              ⏱️ <strong>Tempo de espera automático:</strong> a previsão exibida ao cliente se ajusta automaticamente conforme o ritmo real dos atendimentos.
-            </p>
             <button
               className="btn"
               onClick={addCategory}
@@ -709,13 +733,10 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                 letterSpacing: "0.08em",
               }}
             >
-              Campos Personalizados no Check-in
+              Campos no Check-in
             </label>
             <span className="tag">{customFields.length}</span>
           </div>
-          <p style={{ fontSize: "12px", color: "var(--text-dim)", marginBottom: "12px" }}>
-            Além do nome, você pode solicitar dados complementares (idade, CPF, tipo de exame...) no check-in do cliente.
-          </p>
 
           {customFields.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "14px" }}>
@@ -726,14 +747,14 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                   const pName = rule.targetPriority === 3 ? "Alta" : rule.targetPriority === 2 ? "Média" : "Baixa";
                   if (f.type === "date") {
                     const sym = rule.condition === "age_gte" ? "≥" : "≤";
-                    ruleDesc = `Idade ${sym} ${rule.value || 60} anos ➔ Prioridade ${pName}`;
+                    ruleDesc = `Idade ${sym} ${rule.value || 60} → ${pName}`;
                   } else if (f.type === "number") {
                     const sym = rule.condition === "gte" ? "≥" : rule.condition === "lte" ? "≤" : "=";
-                    ruleDesc = `Valor ${sym} ${rule.value} ➔ Prioridade ${pName}`;
+                    ruleDesc = `Valor ${sym} ${rule.value} → ${pName}`;
                   } else if (f.type === "checkbox") {
-                    ruleDesc = `Marcado ➔ Prioridade ${pName}`;
+                    ruleDesc = `Marcado → ${pName}`;
                   } else if (f.type === "select" || f.type === "text") {
-                    ruleDesc = `"${rule.value}" ➔ Prioridade ${pName}`;
+                    ruleDesc = `"${rule.value}" → ${pName}`;
                   }
                 }
 
@@ -743,7 +764,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                     className="card"
                     style={{ padding: "10px 14px", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}
                   >
-                    <span className="tag" style={{ minWidth: "84px", justifyContent: "center" }}>
+                    <span className="tag" style={{ minWidth: "78px", justifyContent: "center" }}>
                       {FIELD_TYPES.find((t) => t.value === f.type)?.label}
                     </span>
                     <span style={{ flex: 1, fontWeight: 600, fontSize: "13px" }}>{f.label}</span>
@@ -757,7 +778,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                           fontWeight: 600,
                         }}
                       >
-                        ⚡ {ruleDesc}
+                        {ruleDesc}
                       </span>
                     )}
                     {f.required && (
@@ -906,21 +927,17 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                     })
                   }
                 />
-                ⚡ Definir Regra de Prioridade Automática para este campo
+                Regra de prioridade automática
               </label>
 
               {newField.hasRule && (
-                <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                  <p style={{ fontSize: "11px", color: "var(--text-muted)", margin: 0 }}>
-                    Clientes que atenderem a este critério no check-in receberão a prioridade configurada automaticamente.
-                  </p>
-
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px", alignItems: "end" }}>
+                <div style={{ marginTop: "10px" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px", alignItems: "end" }}>
                     {/* Condição baseada no tipo */}
                     {newField.type === "date" && (
                       <div>
                         <label className="mono" style={{ fontSize: "10px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>
-                          Se a idade for:
+                          Idade (anos):
                         </label>
                         <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
                           <select
@@ -929,8 +946,8 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                             onChange={(e) => setNewField({ ...newField, ruleCondition: e.target.value })}
                             style={{ fontSize: "12px" }}
                           >
-                            <option value="age_gte">Maior ou igual (≥)</option>
-                            <option value="age_lte">Menor ou igual (≤)</option>
+                            <option value="age_gte">≥ (Maior/igual)</option>
+                            <option value="age_lte">≤ (Menor/igual)</option>
                           </select>
                           <input
                             className="input"
@@ -940,9 +957,8 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                             placeholder="60"
                             value={newField.ruleValue}
                             onChange={(e) => setNewField({ ...newField, ruleValue: e.target.value })}
-                            style={{ fontSize: "12px", width: "70px" }}
+                            style={{ fontSize: "12px", width: "68px" }}
                           />
-                          <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>anos</span>
                         </div>
                       </div>
                     )}
@@ -950,7 +966,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                     {newField.type === "number" && (
                       <div>
                         <label className="mono" style={{ fontSize: "10px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>
-                          Se o número for:
+                          Condição numérica:
                         </label>
                         <div style={{ display: "flex", gap: "6px" }}>
                           <select
@@ -959,9 +975,9 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                             onChange={(e) => setNewField({ ...newField, ruleCondition: e.target.value })}
                             style={{ fontSize: "12px" }}
                           >
-                            <option value="gte">Maior ou igual (≥)</option>
-                            <option value="lte">Menor ou igual (≤)</option>
-                            <option value="eq">Igual (=)</option>
+                            <option value="gte">≥</option>
+                            <option value="lte">≤</option>
+                            <option value="eq">=</option>
                           </select>
                           <input
                             className="input"
@@ -981,7 +997,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                           Condição:
                         </label>
                         <div style={{ fontSize: "12px", fontWeight: 600, padding: "8px 0", color: "var(--primary)" }}>
-                          Quando a opção estiver Marcada (Sim)
+                          Quando marcado (Sim)
                         </div>
                       </div>
                     )}
@@ -989,11 +1005,11 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                     {(newField.type === "select" || newField.type === "text") && (
                       <div>
                         <label className="mono" style={{ fontSize: "10px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>
-                          Se o valor for igual a:
+                          Valor igual a:
                         </label>
                         <input
                           className="input"
-                          placeholder="ex: Gestante, PCD, Urgência..."
+                          placeholder="ex: Gestante, PCD..."
                           value={newField.ruleValue}
                           onChange={(e) => setNewField({ ...newField, ruleValue: e.target.value })}
                           style={{ fontSize: "12px" }}
@@ -1004,7 +1020,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                     {/* Prioridade resultante */}
                     <div>
                       <label className="mono" style={{ fontSize: "10px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>
-                        Atribuir Prioridade:
+                        Prioridade:
                       </label>
                       <select
                         className="input"
@@ -1012,9 +1028,9 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
                         onChange={(e) => setNewField({ ...newField, ruleTargetPriority: parseInt(e.target.value, 10) })}
                         style={{ fontSize: "12px" }}
                       >
-                        <option value="3">Alta (Emergencial / Preferencial)</option>
-                        <option value="2">Média (Intermediário)</option>
-                        <option value="1">Baixa (Geral / Rotina)</option>
+                        <option value="3">Alta</option>
+                        <option value="2">Média</option>
+                        <option value="1">Baixa</option>
                       </select>
                     </div>
                   </div>
@@ -1067,7 +1083,7 @@ const HostSetupScreen = ({ onRoomCreated, onBack, initialSavedRoom }) => {
               onChange={(e) => setSaveAsPermanent(e.target.checked)}
             />
             <span style={{ fontSize: "13px", color: "var(--text)" }}>
-              Salvar como modelo permanente na instituição (para atendentes abrirem o dia sem reconfigurar)
+              Salvar como modelo permanente da instituição
             </span>
           </label>
         )}

@@ -932,7 +932,7 @@ const LandingScreen = ({ onNavigate }) => {
                     Entrar em uma Fila
                   </div>
                   <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
-                    Pegue sua senha digital via QR Code ou código da sala
+                    QR Code ou código da sala
                   </div>
                 </div>
               </div>
@@ -992,7 +992,7 @@ const LandingScreen = ({ onNavigate }) => {
                       </span>
                     </div>
                     <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "2px" }}>
-                      Entre ou crie uma conta grátis para abrir salas e gerenciar atendimentos
+                      Acesse sua conta para abrir salas e gerenciar filas
                     </div>
                   </div>
                 </div>
@@ -1083,7 +1083,7 @@ const LandingScreen = ({ onNavigate }) => {
                       )}
                     </div>
                     <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                      Convites com link temporário e aprovação de equipe
+                      Convites e aprovação de equipe
                     </div>
                   </div>
                 </div>
@@ -1113,7 +1113,7 @@ const LandingScreen = ({ onNavigate }) => {
                       Dashboard & Histórico de Sessões
                     </div>
                     <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                      Acompanhe métricas, atendimentos passados e exporte relatórios
+                      Métricas, auditoria e relatórios
                     </div>
                   </div>
                 </div>
@@ -1129,11 +1129,8 @@ const LandingScreen = ({ onNavigate }) => {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
               <div>
                 <h3 style={{ fontSize: "15px", fontWeight: 700, margin: 0, color: "var(--text)" }}>
-                  Salas Cadastradas (Iniciar Dia)
+                  Salas Cadastradas
                 </h3>
-                <p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--text-secondary)" }}>
-                  Abra a fila do dia com 1 clique sem precisar reconfigurar
-                </p>
               </div>
               {["admin", "owner"].includes(activeOrg.role) && (
                 <button

@@ -1050,7 +1050,7 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
       <Modal open={counterModalOpen} onClose={() => setCounterModalOpen(false)} maxWidth="480px">
         <h3 style={{ marginBottom: "8px", fontSize: "17px" }}>Escolha seu Guichê</h3>
         <p style={{ color: "var(--text-muted)", fontSize: "13px", marginBottom: "20px" }}>
-          Selecione em qual guichê você irá atender. Cada funcionário opera um guichê individual.
+          Selecione em qual guichê você irá atender.
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "20px" }}>
@@ -1125,7 +1125,7 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
           <Users size={18} color="var(--primary)" /> Operadores na Sala
         </h3>
         <p style={{ color: "var(--text-muted)", fontSize: "13px", marginBottom: "18px" }}>
-          Visão geral de quem está conectado e atendendo nesta sessão ({Object.keys(counterClaims).length} operador{Object.keys(counterClaims).length !== 1 ? "es" : ""}).
+          Conectados agora ({Object.keys(counterClaims).length})
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "20px" }}>

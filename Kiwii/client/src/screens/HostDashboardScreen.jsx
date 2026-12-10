@@ -296,15 +296,12 @@ const HostDashboardScreen = ({ onBack }) => {
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <h1 style={{ fontSize: "24px", fontWeight: 800, margin: 0 }}>
-                  Dashboard & Histórico de Atendimentos
+                  Dashboard & Histórico
                 </h1>
                 <span className="tag" style={{ textTransform: "uppercase" }}>
                   {activeOrg?.name}
                 </span>
               </div>
-              <p style={{ color: "var(--text-secondary)", fontSize: "13px", margin: "4px 0 0" }}>
-                Métricas em tempo real, auditoria completa, relatórios exportáveis e análise de demanda.
-              </p>
             </div>
           </div>
 
@@ -727,7 +724,7 @@ const HostDashboardScreen = ({ onBack }) => {
                     </span>
                   </div>
                   <p style={{ color: "var(--text-secondary)", fontSize: "13px", margin: 0 }}>
-                    Auditoria completa: horários de clientes, guichês e registro de ações dos atendentes
+                    Auditoria de atendimentos e ações
                   </p>
                 </div>
 

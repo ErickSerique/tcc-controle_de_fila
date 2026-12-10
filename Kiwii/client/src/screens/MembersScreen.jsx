@@ -181,9 +181,6 @@ const MembersScreen = ({ onBack }) => {
             </button>
           </div>
           <h1 style={{ fontSize: "1.5rem" }}>Membros da Equipe</h1>
-          <p style={{ color: "var(--text-secondary)", fontSize: "13px", marginTop: "4px" }}>
-            Gere links temporários e aprove colaboradores na fila de entrada.
-          </p>
         </div>
 
         {error && (
@@ -234,7 +231,7 @@ const MembersScreen = ({ onBack }) => {
               </div>
             </div>
             <p style={{ color: "var(--text-secondary)", fontSize: "13px", marginBottom: "16px" }}>
-              Gere um link temporário (válido por 30 minutos). O colaborador acessa o link e solicita entrada; você aprova aqui o cargo dele.
+              Link válido por 30 minutos para novos membros solicitarem entrada.
             </p>
 
             <button
@@ -306,7 +303,7 @@ const MembersScreen = ({ onBack }) => {
               </div>
             </div>
             <p style={{ color: "var(--text-secondary)", fontSize: "12px", marginBottom: "16px" }}>
-              Colaboradores que acessaram o link temporário e aguardam aprovação:
+              Aguardando aprovação:
             </p>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
