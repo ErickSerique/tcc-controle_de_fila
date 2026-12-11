@@ -25,6 +25,41 @@ const STATUS_LABELS = {
   waiting: "Aguardando",
 };
 
+const getTicketCustomEntries = (t) => {
+  if (!t) return [];
+  if (Array.isArray(t.customDataEntries) && t.customDataEntries.length > 0) {
+    return t.customDataEntries
+      .filter((e) => e.value !== null && e.value !== undefined && String(e.value).trim() !== "")
+      .map((e) => ({
+        label: e.label || e.id,
+        value: typeof e.value === "boolean" ? (e.value ? "Sim" : "Não") : String(e.value),
+      }));
+  }
+  if (t.customData && typeof t.customData === "object") {
+    return Object.entries(t.customData)
+      .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "")
+      .map(([k, v]) => ({
+        label: k,
+        value: typeof v === "boolean" ? (v ? "Sim" : "Não") : String(v),
+      }));
+  }
+  return [];
+};
+
+const collectCustomLabels = (tickets = []) => {
+  const labels = [];
+  const seen = new Set();
+  tickets.forEach((t) => {
+    getTicketCustomEntries(t).forEach((e) => {
+      if (!seen.has(e.label)) {
+        seen.add(e.label);
+        labels.push(e.label);
+      }
+    });
+  });
+  return labels;
+};
+
 // ── CSV ───────────────────────────────────────────────────────
 
 /**
@@ -34,8 +69,7 @@ const STATUS_LABELS = {
 export const exportToCSV = (report) => {
   if (!report || !report.tickets) return;
 
-  const referenceTicket = report.tickets.find((t) => t.customDataEntries?.length > 0);
-  const customLabels = referenceTicket?.customDataEntries?.map((e) => e.label) || [];
+  const customLabels = collectCustomLabels(report.tickets);
 
   const headers = [
     "Senha", "Nome", "Categoria", "Prioridade", "TMA (min)",
@@ -52,9 +86,8 @@ export const exportToCSV = (report) => {
 
     const priorityLabel = t.priority === 3 ? "Alta" : t.priority === 2 ? "Média" : "Baixa";
     const statusLabel = STATUS_LABELS[t.status] || t.status;
-    const customValues = (t.customDataEntries || []).map((e) =>
-      typeof e.value === "boolean" ? (e.value ? "Sim" : "Não") : (e.value ?? "-")
-    );
+    const entries = getTicketCustomEntries(t);
+    const customValues = customLabels.map((lbl) => entries.find((e) => e.label === lbl)?.value ?? "-");
 
     return [
       t.code || t.ticketNumber || t.token,
@@ -90,8 +123,7 @@ export const exportToCSV = (report) => {
 export const exportToExcel = (report) => {
   if (!report || !report.tickets) return;
 
-  const referenceTicket = report.tickets.find((t) => t.customDataEntries?.length > 0);
-  const customLabels = referenceTicket?.customDataEntries?.map((e) => e.label) || [];
+  const customLabels = collectCustomLabels(report.tickets);
 
   const headers = [
     "Senha", "Nome", "Categoria", "Prioridade", "TMA (min)",
@@ -109,9 +141,8 @@ export const exportToExcel = (report) => {
 
     const priorityLabel = t.priority === 3 ? "Alta" : t.priority === 2 ? "Média" : "Baixa";
     const statusLabel = STATUS_LABELS[t.status] || t.status;
-    const customValues = (t.customDataEntries || []).map((e) =>
-      typeof e.value === "boolean" ? (e.value ? "Sim" : "Não") : (e.value ?? "-")
-    );
+    const entries = getTicketCustomEntries(t);
+    const customValues = customLabels.map((lbl) => entries.find((e) => e.label === lbl)?.value ?? "-");
 
     return [
       t.code || t.ticketNumber || t.token,
@@ -191,6 +222,11 @@ export const exportToPDF = (report) => {
         calledTime && joinedTime ? ((calledTime - joinedTime) / 60_000).toFixed(1) + " min" : "-";
       const priorityLabel = t.priority === 3 ? "Alta" : t.priority === 2 ? "Média" : "Baixa";
       const statusLabel = STATUS_LABELS[t.status] || t.status;
+      const entries = getTicketCustomEntries(t);
+      const customHtml =
+        entries.length > 0
+          ? entries.map((e) => `<div><strong>${escapeHtml(e.label)}:</strong> ${escapeHtml(e.value)}</div>`).join("")
+          : "-";
 
       return `
       <tr>
@@ -198,6 +234,7 @@ export const exportToPDF = (report) => {
         <td>${escapeHtml(t.name)}</td>
         <td>${escapeHtml(t.category)}</td>
         <td>${escapeHtml(priorityLabel)}</td>
+        <td style="font-size:10px;">${customHtml}</td>
         <td>${escapeHtml(t.counter || "-")}</td>
         <td>${escapeHtml(statusLabel)}</td>
         <td>${joinedTime ? new Date(joinedTime).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "-"}</td>
@@ -339,6 +376,7 @@ export const exportToPDF = (report) => {
             <th>Nome</th>
             <th>Categoria</th>
             <th>Prioridade</th>
+            <th>Dados Extras</th>
             <th>Guichê</th>
             <th>Status</th>
             <th>Entrada</th>
@@ -494,10 +532,8 @@ const buildConsolidatedReportData = (sessions = []) => {
         cStat.abandoned += 1;
       }
 
-      const customSummary = (t.customDataEntries || [])
-        .filter((e) => e.value !== null && e.value !== undefined && e.value !== "")
-        .map((e) => `${e.label}: ${typeof e.value === "boolean" ? (e.value ? "Sim" : "Não") : e.value}`)
-        .join(" | ");
+      const entries = getTicketCustomEntries(t);
+      const customSummary = entries.map((e) => `${e.label}: ${e.value}`).join(" | ");
 
       allTickets.push({
         sessionDateStr,
@@ -514,6 +550,7 @@ const buildConsolidatedReportData = (sessions = []) => {
         waitStr: waitMin !== null ? waitMin.toFixed(1) : "-",
         serviceStr: serviceMin !== null ? String(serviceMin) : "-",
         customSummary: customSummary || "-",
+        customEntries: entries,
       });
     });
   });
@@ -886,6 +923,7 @@ export const exportFilteredToPDF = (sessions, { orgName = "Kiwii", filterSummary
             <th>Senha</th>
             <th>Nome</th>
             <th>Categoria</th>
+            <th>Dados Extras</th>
             <th>Prioridade</th>
             <th>Guichê</th>
             <th>Status</th>
@@ -908,6 +946,13 @@ export const exportFilteredToPDF = (sessions, { orgName = "Kiwii", filterSummary
                     <td><strong>#${escapeHtml(t.code)}</strong></td>
                     <td>${escapeHtml(t.name)}</td>
                     <td>${escapeHtml(t.category)}</td>
+                    <td style="font-size:10px;">${
+                      t.customEntries?.length > 0
+                        ? t.customEntries
+                            .map((e) => `<div><strong>${escapeHtml(e.label)}:</strong> ${escapeHtml(e.value)}</div>`)
+                            .join("")
+                        : "-"
+                    }</td>
                     <td>${escapeHtml(t.priorityLabel)}</td>
                     <td>${escapeHtml(t.counter)}</td>
                     <td>${escapeHtml(t.statusLabel)}</td>
@@ -919,7 +964,7 @@ export const exportFilteredToPDF = (sessions, { orgName = "Kiwii", filterSummary
                   </tr>`
                   )
                   .join("")
-              : `<tr><td colspan="13">Nenhum ticket registrado no período selecionado.</td></tr>`
+              : `<tr><td colspan="14">Nenhum ticket registrado no período selecionado.</td></tr>`
           }
         </tbody>
       </table>

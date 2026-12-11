@@ -372,5 +372,22 @@ describe("queueService & roomService", () => {
       expect(recalled.category).toBe("Retorno");
       expect(recalled.isRecall).toBe(true);
     });
+
+    test("permite que cliente desista da fila mesmo após ter sido chamado ao guichê", () => {
+      const ticket = joinQueue(ROOM_CODE, {
+        name: "Desistente Chamado",
+        category: "Geral",
+        customData: { cpf: "999" },
+      });
+      const called = callNext(ROOM_CODE, "Guichê 1");
+      expect(called.status).toBe("called");
+
+      leaveQueue(ROOM_CODE, ticket.token);
+
+      const archive = getArchive(ROOM_CODE);
+      const updated = archive.find((t) => t.token === ticket.token);
+      expect(updated.status).toBe("left_voluntarily");
+      expect(updated.leftAt).toBeDefined();
+    });
   });
 });

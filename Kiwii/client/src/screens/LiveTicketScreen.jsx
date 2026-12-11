@@ -178,11 +178,23 @@ const LiveTicketScreen = ({ ticket: initialTicket, room, onBack }) => {
           setIsCalled(false);
           setTerminalStatus("served");
           localStorage.removeItem("kiwii_active_ticket");
-        } else if (status === "removed") {
+        } else if (status === "removed" || status === "removed_by_host") {
           setIsCalled(false);
           setTerminalStatus("removed_by_host");
           localStorage.removeItem("kiwii_active_ticket");
+        } else if (status === "left_voluntarily") {
+          setIsCalled(false);
+          setTerminalStatus("left_voluntarily");
+          localStorage.removeItem("kiwii_active_ticket");
         }
+      }
+    };
+
+    const handleTicketLeft = (data) => {
+      if (data?.token === initialTicket.token) {
+        setIsCalled(false);
+        setTerminalStatus("left_voluntarily");
+        localStorage.removeItem("kiwii_active_ticket");
       }
     };
 
@@ -208,6 +220,7 @@ const LiveTicketScreen = ({ ticket: initialTicket, room, onBack }) => {
     socket.on("ticket_status", handleTicketStatus);
     socket.on("ticket_served", handleTicketServed);
     socket.on("ticket_removed", handleTicketRemoved);
+    socket.on("ticket_left", handleTicketLeft);
 
     return () => {
       socket.off("connect", joinRoom);
@@ -217,6 +230,7 @@ const LiveTicketScreen = ({ ticket: initialTicket, room, onBack }) => {
       socket.off("ticket_status", handleTicketStatus);
       socket.off("ticket_served", handleTicketServed);
       socket.off("ticket_removed", handleTicketRemoved);
+      socket.off("ticket_left", handleTicketLeft);
     };
   }, [initialTicket, room]);
 

@@ -32,6 +32,7 @@ import {
   UserCheck,
   Users,
   AlertCircle,
+  FileText,
 } from "lucide-react";
 import socket from "../lib/socket";
 import { apiFetch } from "../lib/api";
@@ -115,6 +116,7 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
   const [report, setReport] = useState(null);
 
   const [recallTarget, setRecallTarget] = useState(null);
+  const [detailTicket, setDetailTicket] = useState(null);
   const [logsModalOpen, setLogsModalOpen] = useState(false);
   const [logs, setLogs] = useState([]);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
@@ -329,6 +331,32 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
   const totalWait = queue.reduce((s, t) => s + (t.tma || 5), 0);
   const formatWait = (mins) => (mins === 0 ? "Agora" : `~${mins}min`);
   const categories = Array.isArray(currentRoom?.categories) ? currentRoom.categories : [];
+
+  const getTicketCustomFields = (ticket) => {
+    if (!ticket) return [];
+    if (Array.isArray(ticket.customDataEntries) && ticket.customDataEntries.length > 0) {
+      return ticket.customDataEntries
+        .filter((e) => e.value !== null && e.value !== undefined && String(e.value).trim() !== "")
+        .map((e) => ({
+          id: e.id || e.label,
+          label: e.label,
+          value: typeof e.value === "boolean" ? (e.value ? "Sim" : "Não") : String(e.value),
+        }));
+    }
+    if (ticket.customData && typeof ticket.customData === "object") {
+      return Object.entries(ticket.customData)
+        .filter(([, val]) => val !== null && val !== undefined && String(val).trim() !== "")
+        .map(([key, val]) => {
+          const fieldDef = currentRoom?.customFields?.find((f) => f.id === key);
+          return {
+            id: key,
+            label: fieldDef?.label || key,
+            value: typeof val === "boolean" ? (val ? "Sim" : "Não") : String(val),
+          };
+        });
+    }
+    return [];
+  };
 
   const canCloseDay = queue.length === 0 && calledTickets.length === 0;
 
@@ -778,7 +806,9 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
                 </tr>
               </thead>
               <tbody>
-                {queue.map((t, i) => (
+                {queue.map((t, i) => {
+                  const extraFields = getTicketCustomFields(t);
+                  return (
                   <tr
                     key={t.token}
                     className="animate-slide"
@@ -801,12 +831,53 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
                       </span>
                     </td>
                     <td style={{ padding: "12px 14px" }}>
-                      <span style={{ fontWeight: 600, fontSize: "14px" }}>{t.name}</span>
-                      {t.manual && (
-                        <span className="tag" style={{ marginLeft: "8px", fontSize: "10px" }}>
-                          Manual
-                        </span>
-                      )}
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          onClick={() => setDetailTicket(t)}
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            padding: 0,
+                            margin: 0,
+                            font: "inherit",
+                            fontWeight: 600,
+                            fontSize: "14px",
+                            color: "var(--text)",
+                            cursor: "pointer",
+                            textAlign: "left",
+                            textDecoration: "underline",
+                            textDecorationColor: "var(--border)",
+                            textUnderlineOffset: "3px",
+                          }}
+                          title="Clique para ver dados preenchidos pelo cliente"
+                        >
+                          {t.name}
+                        </button>
+                        {extraFields.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setDetailTicket(t)}
+                            className="tag"
+                            style={{
+                              fontSize: "10px",
+                              cursor: "pointer",
+                              background: "var(--primary-muted)",
+                              color: "var(--primary)",
+                              borderColor: "var(--primary-muted)",
+                              gap: "4px",
+                            }}
+                            title="Ver dados do check-in"
+                          >
+                            <FileText size={10} /> {extraFields.length} {extraFields.length === 1 ? "dado" : "dados"}
+                          </button>
+                        )}
+                        {t.manual && (
+                          <span className="tag" style={{ fontSize: "10px" }}>
+                            Manual
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td style={{ padding: "12px 14px" }}>
                       <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>{t.category}</span>
@@ -859,7 +930,8 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -886,7 +958,9 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
             </span>
           </div>
           <div style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: "10px" }}>
-            {calledTickets.map((t) => (
+            {calledTickets.map((t) => {
+              const extraFields = getTicketCustomFields(t);
+              return (
               <div
                 key={t.token}
                 className="animate-slide"
@@ -902,18 +976,67 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
                   border: "1px solid var(--border)",
                 }}
               >
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <div style={{ flex: "1 1 220px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                     {(t.code || t.ticketNumber) && (
                       <span className="mono" style={{ fontSize: "14px", fontWeight: 700, color: "var(--info)" }}>
                         #{t.code || t.ticketNumber}
                       </span>
                     )}
-                    <span style={{ fontWeight: 600, fontSize: "14px" }}>{t.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setDetailTicket(t)}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        padding: 0,
+                        margin: 0,
+                        font: "inherit",
+                        fontWeight: 600,
+                        fontSize: "14px",
+                        color: "var(--text)",
+                        cursor: "pointer",
+                        textDecoration: "underline",
+                        textDecorationColor: "var(--border)",
+                        textUnderlineOffset: "3px",
+                      }}
+                      title="Clique para ver detalhes do cliente"
+                    >
+                      {t.name}
+                    </button>
+                    {extraFields.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setDetailTicket(t)}
+                        className="tag"
+                        style={{ fontSize: "10px", cursor: "pointer", gap: "4px" }}
+                      >
+                        <FileText size={10} /> Ver dados
+                      </button>
+                    )}
                   </div>
-                  <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>
                     {t.category} · {t.counter || "Balcão"}
                   </div>
+                  {extraFields.length > 0 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "6px" }}>
+                      {extraFields.map((f) => (
+                        <span
+                          key={f.id}
+                          style={{
+                            fontSize: "11px",
+                            background: "var(--surface)",
+                            border: "1px solid var(--border)",
+                            borderRadius: "6px",
+                            padding: "2px 8px",
+                            color: "var(--text-secondary)",
+                          }}
+                        >
+                          <strong style={{ color: "var(--text)" }}>{f.label}:</strong> {f.value}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <button
                   className="btn"
@@ -930,7 +1053,8 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
                   <Check size={14} /> Confirmar Atendimento
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -993,13 +1117,43 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
                       }}
                     >
                       <td style={{ padding: "12px 14px" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
                           {(t.code || t.ticketNumber) && (
                             <span className="mono" style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)" }}>
                               #{t.code || t.ticketNumber}
                             </span>
                           )}
-                          <span style={{ fontWeight: 600, fontSize: "14px" }}>{t.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => setDetailTicket(t)}
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              padding: 0,
+                              margin: 0,
+                              font: "inherit",
+                              fontWeight: 600,
+                              fontSize: "14px",
+                              color: "var(--text)",
+                              cursor: "pointer",
+                              textDecoration: "underline",
+                              textDecorationColor: "var(--border)",
+                              textUnderlineOffset: "3px",
+                            }}
+                            title="Clique para ver dados do cliente"
+                          >
+                            {t.name}
+                          </button>
+                          {getTicketCustomFields(t).length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setDetailTicket(t)}
+                              className="tag"
+                              style={{ fontSize: "10px", cursor: "pointer", gap: "4px" }}
+                            >
+                              <FileText size={10} /> Dados
+                            </button>
+                          )}
                         </div>
                       </td>
                       <td style={{ padding: "12px 14px" }}>
@@ -1381,6 +1535,114 @@ const QueueManagementScreen = ({ roomCode, room: roomProp, onCloseDay, onBack })
         myCounterName={myCounter?.name}
         onRecall={handleRecall}
       />
+
+      {/* ── Modal: Detalhes do Cliente (Campos Personalizados) ── */}
+      <Modal open={!!detailTicket} onClose={() => setDetailTicket(null)} maxWidth="460px">
+        {detailTicket && (
+          <div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <span className="mono tag" style={{ fontWeight: 700 }}>
+                  #{detailTicket.code || detailTicket.ticketNumber || "001"}
+                </span>
+                <h3 style={{ fontSize: "17px", margin: 0 }}>{detailTicket.name}</h3>
+              </div>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setDetailTicket(null)}
+                style={{ padding: "6px", border: "none", background: "transparent" }}
+                aria-label="Fechar"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div
+              className="card"
+              style={{
+                padding: "12px 14px",
+                marginBottom: "16px",
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: "10px",
+                fontSize: "12px",
+              }}
+            >
+              <div>
+                <div style={{ color: "var(--text-muted)", fontSize: "10px", textTransform: "uppercase" }}>Categoria</div>
+                <div style={{ fontWeight: 600 }}>{detailTicket.category}</div>
+              </div>
+              <div>
+                <div style={{ color: "var(--text-muted)", fontSize: "10px", textTransform: "uppercase" }}>Prioridade</div>
+                <div style={{ fontWeight: 700, color: getPriorityColor(detailTicket.priority) }}>
+                  {PRIORITY_OPTIONS.find((p) => p.value === detailTicket.priority)?.label || "Baixa"}
+                </div>
+              </div>
+              <div>
+                <div style={{ color: "var(--text-muted)", fontSize: "10px", textTransform: "uppercase" }}>Entrada</div>
+                <div className="mono">
+                  {detailTicket.joinedAt ? new Date(detailTicket.joinedAt).toLocaleTimeString("pt-BR") : "—"}
+                </div>
+              </div>
+              <div>
+                <div style={{ color: "var(--text-muted)", fontSize: "10px", textTransform: "uppercase" }}>Guichê</div>
+                <div>{detailTicket.counter || "Aguardando"}</div>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: "18px" }}>
+              <div
+                className="mono"
+                style={{
+                  fontSize: "11px",
+                  color: "var(--text-muted)",
+                  textTransform: "uppercase",
+                  marginBottom: "8px",
+                }}
+              >
+                Dados do Check-in
+              </div>
+              {getTicketCustomFields(detailTicket).length > 0 ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  {getTicketCustomFields(detailTicket).map((f) => (
+                    <div
+                      key={f.id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "12px",
+                        padding: "10px 12px",
+                        borderRadius: "8px",
+                        background: "var(--surface-hover)",
+                        border: "1px solid var(--border)",
+                        fontSize: "13px",
+                      }}
+                    >
+                      <span style={{ color: "var(--text-muted)", fontWeight: 600 }}>{f.label}</span>
+                      <span style={{ color: "var(--text)", fontWeight: 700, textAlign: "right" }}>{f.value}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: 0 }}>
+                  Nenhum campo personalizado preenchido para este cliente.
+                </p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setDetailTicket(null)}
+              style={{ width: "100%", padding: "10px", fontSize: "13px" }}
+            >
+              Fechar
+            </button>
+          </div>
+        )}
+      </Modal>
 
       {/* ── Modal de Logs de Auditoria (Média 4) ── */}
       <LogsModal open={logsModalOpen} onClose={() => setLogsModalOpen(false)} logs={logs} />

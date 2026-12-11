@@ -378,22 +378,47 @@ const removeTicket = (roomCode, token, actor) => {
   return room.queue;
 };
 
-/** Cliente desiste e sai voluntariamente da fila pelo próprio dispositivo. */
+/** Cliente desiste e sai voluntariamente da fila (aguardando ou já chamado ao guichê). */
 const leaveQueue = (roomCode, token) => {
   const room = rooms.get(roomCode?.toString().trim().toUpperCase());
   if (!room) throw new Error("Sala não encontrada.");
 
   const idx = room.queue.findIndex((t) => t.token === token);
-  if (idx === -1) throw new Error("Ticket não encontrado na fila.");
+  if (idx !== -1) {
+    const [ticket] = room.queue.splice(idx, 1);
+    ticket.status = "left_voluntarily";
+    ticket.leftAt = Date.now();
+    pushTimeline(ticket, "left_voluntarily");
+    room.archive.push(ticket);
+    recalcPositions(room.queue, room.priorityRule, room.counters?.length || 1);
+    logAction(room, { name: ticket.name, role: "client" }, "ticket.left_voluntarily", {
+      token,
+      code: ticket.code,
+    });
+    return room.queue;
+  }
 
-  const [ticket] = room.queue.splice(idx, 1);
-  ticket.status = "left_voluntarily";
-  ticket.leftAt = Date.now();
-  pushTimeline(ticket, "left_voluntarily");
-  room.archive.push(ticket);
-  recalcPositions(room.queue, room.priorityRule, room.counters?.length || 1);
-  logAction(room, { name: ticket.name, role: "client" }, "ticket.left_voluntarily", { token });
-  return room.queue;
+  // Caso já tenha sido chamado ao guichê (está no archive com status "called")
+  const archived = room.archive.find((t) => t.token === token);
+  if (archived) {
+    if (archived.status === "left_voluntarily") {
+      return room.queue;
+    }
+    if (archived.status === "called") {
+      archived.status = "left_voluntarily";
+      archived.leftAt = Date.now();
+      pushTimeline(archived, "left_voluntarily", { wasCalled: true, counter: archived.counter });
+      logAction(room, { name: archived.name, role: "client" }, "ticket.left_voluntarily", {
+        token,
+        code: archived.code,
+        wasCalled: true,
+        counter: archived.counter,
+      });
+      return room.queue;
+    }
+  }
+
+  throw new Error("Ticket não encontrado na fila.");
 };
 
 /**

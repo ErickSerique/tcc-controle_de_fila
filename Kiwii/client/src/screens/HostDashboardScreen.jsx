@@ -947,6 +947,7 @@ const HostDashboardScreen = ({ onBack }) => {
                         <th style={{ padding: "8px 10px" }}>Senha</th>
                         <th style={{ padding: "8px 10px" }}>Nome</th>
                         <th style={{ padding: "8px 10px" }}>Categoria</th>
+                        <th style={{ padding: "8px 10px" }}>Dados Extras</th>
                         <th style={{ padding: "8px 10px" }}>Guichê</th>
                         <th style={{ padding: "8px 10px" }}>Entrada</th>
                         <th style={{ padding: "8px 10px" }}>Chamada</th>
@@ -966,6 +967,15 @@ const HostDashboardScreen = ({ onBack }) => {
                             ? ((calledTime - joinedTime) / 60000).toFixed(1) + " min"
                             : "-";
 
+                        const extraFields =
+                          Array.isArray(t.customDataEntries) && t.customDataEntries.length > 0
+                            ? t.customDataEntries.filter((e) => e.value !== null && e.value !== undefined && String(e.value).trim() !== "")
+                            : t.customData && typeof t.customData === "object"
+                            ? Object.entries(t.customData)
+                                .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== "")
+                                .map(([k, v]) => ({ label: k, value: v }))
+                            : [];
+
                         return (
                           <tr key={t.id || t.token || idx} style={{ borderBottom: "1px solid var(--border)" }}>
                             <td className="mono" style={{ padding: "8px 10px", fontWeight: 700, color: "var(--primary)" }}>
@@ -973,6 +983,20 @@ const HostDashboardScreen = ({ onBack }) => {
                             </td>
                             <td style={{ padding: "8px 10px", fontWeight: 600 }}>{t.name}</td>
                             <td style={{ padding: "8px 10px" }}>{t.category}</td>
+                            <td style={{ padding: "8px 10px", fontSize: "11px", color: "var(--text-secondary)" }}>
+                              {extraFields.length > 0 ? (
+                                <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                                  {extraFields.map((ef, eidx) => (
+                                    <span key={eidx}>
+                                      <strong style={{ color: "var(--text)" }}>{ef.label}:</strong>{" "}
+                                      {typeof ef.value === "boolean" ? (ef.value ? "Sim" : "Não") : String(ef.value)}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                "-"
+                              )}
+                            </td>
                             <td style={{ padding: "8px 10px" }}>{t.counter || "-"}</td>
                             <td style={{ padding: "8px 10px" }}>
                               {joinedTime ? new Date(joinedTime).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "-"}
@@ -993,7 +1017,11 @@ const HostDashboardScreen = ({ onBack }) => {
                                   color: t.status === "served" ? "var(--primary)" : "var(--danger)",
                                 }}
                               >
-                                {t.status === "served" ? "Atendido" : "Desistiu"}
+                                {t.status === "served"
+                                  ? "Atendido"
+                                  : t.status === "left_voluntarily"
+                                  ? "Saiu"
+                                  : "Removido"}
                               </span>
                             </td>
                           </tr>
