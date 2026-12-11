@@ -35,7 +35,7 @@ const AuthScreen = ({ onBack }) => {
       ok = await signInWithEmail(email, password);
     } else if (mode === "signup") {
       ok = await signUpWithEmail(email, password, name);
-      if (ok) setSuccess("Conta criada com sucesso! Faça login para continuar.");
+      if (ok) setSuccess("Conta criada! Confirme seu e-mail (se solicitado) e entre para continuar.");
     }
 
     setLoading(false);
@@ -185,6 +185,7 @@ const AuthScreen = ({ onBack }) => {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required={mode === "signup"}
+                  minLength={2}
                   autoFocus
                 />
               </div>

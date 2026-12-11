@@ -16,7 +16,7 @@ const ROLE_RANK = { operator: 1, admin: 2, owner: 2 };
 /**
  * Cria uma nova organization e já adiciona o criador como 'admin'.
  */
-const createOrg = async ({ name, userId }) => {
+const createOrg = async ({ name, userId, userName }) => {
   const slug = name
     .toLowerCase()
     .normalize("NFD")
@@ -25,16 +25,29 @@ const createOrg = async ({ name, userId }) => {
     .replace(/^-|-$/g, "")
     .substring(0, 80);
 
+  const safeUserName =
+    userName && String(userName).trim().length >= 2
+      ? String(userName).trim().slice(0, 120)
+      : "Usuário";
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+
+    // Garante existência do perfil para satisfazer org_members_user_id_fkey
+    await client.query(
+      `INSERT INTO user_profiles (id, name)
+       VALUES ($1, $2)
+       ON CONFLICT (id) DO NOTHING`,
+      [userId, safeUserName]
+    );
 
     // Cria a org
     const { rows: orgRows } = await client.query(
       `INSERT INTO organizations (name, slug)
        VALUES ($1, $2)
        RETURNING *`,
-      [name, `${slug}-${Date.now().toString(36)}`]
+      [name, `${slug || "org"}-${Date.now().toString(36)}`]
     );
     const org = orgRows[0];
 
@@ -251,6 +264,15 @@ const requestJoinOrg = async ({ token, userId, userName, userEmail }) => {
     throw new Error("Você já faz parte da equipe desta instituição.");
   }
 
+  // Garante existência do perfil antes de registrar solicitação (FK user_profiles)
+  const safeName = (userName && String(userName).trim().length >= 2 ? String(userName).trim() : "Usuário").slice(0, 120);
+  await pool.query(
+    `INSERT INTO user_profiles (id, name)
+     VALUES ($1, $2)
+     ON CONFLICT (id) DO NOTHING`,
+    [userId, safeName]
+  );
+
   // Registra ou atualiza solicitação na fila de pendentes
   await pool.query(
     `INSERT INTO org_join_requests (org_id, user_id, user_name, user_email, status, requested_at)
@@ -302,6 +324,14 @@ const approveJoinRequest = async (orgId, requestId, assignedRole = "operator", a
     );
     if (reqRows.length === 0) throw new Error("Solicitação não encontrada ou já processada.");
     const request = reqRows[0];
+
+    // Garante existência do perfil antes de inserir em org_members
+    await client.query(
+      `INSERT INTO user_profiles (id, name)
+       VALUES ($1, $2)
+       ON CONFLICT (id) DO NOTHING`,
+      [request.user_id, (request.user_name || "Operador").slice(0, 120)]
+    );
 
     // Insere membro na organização
     await client.query(

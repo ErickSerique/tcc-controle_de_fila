@@ -59,6 +59,23 @@ router.get("/me", requireAuth, async (req, res) => {
       [req.user.id]
     );
 
+    let profile = profiles[0] ?? null;
+    if (!profile) {
+      const rawName = (
+        req.user.user_metadata?.full_name ||
+        req.user.email?.split("@")[0] ||
+        "Usuário"
+      )
+        .toString()
+        .trim()
+        .slice(0, 120);
+      const safeName = rawName.length >= 2 ? rawName : "Usuário";
+      profile = await userService.updateProfile(req.user.id, {
+        name: safeName,
+        avatarUrl: req.user.user_metadata?.avatar_url ?? null,
+      });
+    }
+
     const { rows: orgs } = await pool.query(
       `SELECT o.*, om.role
        FROM organizations o
@@ -75,7 +92,7 @@ router.get("/me", requireAuth, async (req, res) => {
       user: {
         id: req.user.id,
         email: req.user.email,
-        profile: profiles[0] ?? null,
+        profile,
       },
       organizations: orgs,
       localSession, // Frontend armazena para uso offline

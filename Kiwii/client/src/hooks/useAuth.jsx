@@ -93,10 +93,13 @@ export const AuthProvider = ({ children }) => {
 
         if (localSession) saveLocalSession(localSession);
 
-        if (!userData) {
-          const profileName =
+        if (!userData?.profile) {
+          const rawName = (
             supabaseSession.user.user_metadata?.full_name ||
-            supabaseSession.user.email.split("@")[0];
+            supabaseSession.user.email?.split("@")[0] ||
+            "Usuário"
+          ).trim();
+          const profileName = rawName.length >= 2 ? rawName : "Usuário";
           await syncProfile(profileName);
           const res = await fetchMe();
           userData = res.user;
@@ -183,10 +186,14 @@ export const AuthProvider = ({ children }) => {
 
   const signUpWithEmail = async (email, password, name) => {
     setAuthError(null);
+    const cleanName = (name || "").trim();
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: name } },
+      options: {
+        data: { full_name: cleanName },
+        emailRedirectTo: window.location.origin,
+      },
     });
     if (error) {
       setAuthError(translateAuthError(error.message));

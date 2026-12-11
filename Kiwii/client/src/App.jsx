@@ -106,7 +106,10 @@ const Router = () => {
 
   // Sincroniza estado inicial e botão Voltar do navegador (popstate)
   useEffect(() => {
-    if (window.history.replaceState) {
+    const hasAuthCallbackParams =
+      window.location.hash.includes("access_token") ||
+      window.location.search.includes("code=");
+    if (window.history.replaceState && !hasAuthCallbackParams) {
       const targetUrl = directInviteToken || directJoinCode ? "/" : window.location.pathname;
       window.history.replaceState({ screen, ctx }, "", targetUrl);
     }

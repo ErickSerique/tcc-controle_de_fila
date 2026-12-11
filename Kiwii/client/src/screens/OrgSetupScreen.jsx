@@ -13,7 +13,7 @@ import { useAuth } from "../hooks/useAuth";
 import { createOrg, acceptInvite } from "../lib/api";
 
 const OrgSetupScreen = ({ onReady, onBack }) => {
-  const { orgs, switchOrg, refreshOrgs, signOut, user } = useAuth();
+  const { orgs, switchOrg, refreshOrgs, signOut, user, session } = useAuth();
 
   const [activeTab, setActiveTab] = useState(orgs.length === 0 ? "create" : "list"); // 'list' | 'create' | 'join'
   const [orgName, setOrgName] = useState("");
@@ -87,7 +87,7 @@ const OrgSetupScreen = ({ onReady, onBack }) => {
             Kiwi<span style={{ color: "var(--primary)" }}>i</span>
           </span>
           <p style={{ color: "var(--text-secondary)", fontSize: "13px", marginTop: "4px" }}>
-            Olá, {user?.profile?.name ?? user?.email}
+            Olá, {user?.profile?.name || session?.user?.user_metadata?.full_name || user?.email}
           </p>
         </div>
 

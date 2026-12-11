@@ -28,7 +28,16 @@ router.post(
   validate,
   async (req, res) => {
     try {
-      const org = await orgService.createOrg({ name: req.body.name, userId: req.user.id });
+      const userName =
+        req.profile?.name ||
+        req.user.user_metadata?.full_name ||
+        req.user.email?.split("@")[0] ||
+        "Usuário";
+      const org = await orgService.createOrg({
+        name: req.body.name,
+        userId: req.user.id,
+        userName,
+      });
       res.status(201).json({ org });
     } catch (err) {
       res.status(400).json({ error: err.message });
