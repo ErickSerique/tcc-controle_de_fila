@@ -19,7 +19,6 @@ import MembersScreen from "./screens/MembersScreen";
 import OrgSetupScreen from "./screens/OrgSetupScreen";
 import InviteScreen from "./screens/InviteScreen";
 import HostDashboardScreen from "./screens/HostDashboardScreen";
-import OfflineBanner from "./components/OfflineBanner";
 
 const getMonitorRoomCode = () => {
   const match = window.location.pathname.match(/^\/monitor\/([A-Z0-9]{6})$/i);
@@ -262,7 +261,6 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <OfflineBanner />
         <Router />
         <GlobalThemeToggle />
       </AuthProvider>
